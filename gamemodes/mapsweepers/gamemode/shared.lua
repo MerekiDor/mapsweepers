@@ -641,6 +641,10 @@ local nmt = FindMetaTable("NPC")
 				-- Fallback
 				stats.base = "Default"
 
+				if gunData.IsM10KSWEP then -- Already accounted for on her end, so I'm just setting the name here
+					stats.base = "16's M10K"
+				end
+
 				local ammotype = game.GetAmmoName( game.GetAmmoID(tostring(gunData.Primary.Ammo) or "") or tonumber(gunData.Primary.Ammo)  ) or "none"
 				stats.ammotype_lkey = ammotype .. "_ammo"
 				stats.ammotype = ammotype:lower()
