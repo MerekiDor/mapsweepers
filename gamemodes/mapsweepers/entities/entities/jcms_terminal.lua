@@ -173,11 +173,11 @@ jcms.terminal_modelInfos = {
 
 	["models/props_combine/combine_interface001a.mdl"] = {
 		theme = "combine",
-		width = 500,
-		height = 500,
-		up = 48,
-		fwd = 0,
-		right = 10,
+		width = 800,
+		height = 550,
+		up = 50,
+		fwd = -3,
+		right = 12,
 		rotateUp = 90,
 		rotateRight = -40
 	}

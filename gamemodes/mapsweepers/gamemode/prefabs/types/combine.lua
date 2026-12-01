@@ -96,9 +96,8 @@ prefabs.combine_floorturrets = {
 }
 
 prefabs.combine_shieldwall = {
-	
-	natural = false, -- TODO: Set to true
-	weight = 0.12,
+	--faction = "combine",
+	weight = 0.5,
 
 	check = function(area)
 		local minsize = 200

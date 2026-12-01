@@ -640,7 +640,12 @@ if SERVER then
 	}
 
 	terms.combine_shieldwall = {
-		command = function() return false end,
+		command = function(ent, cmd, data, ply)
+			if cmd == 0 then
+				jcms.terminal_ToUnlock(ent)
+				return true
+			end
+		end,
 
 		generate = function(ent)
 			if not ent:GetNWBool("jcms_terminal_locked") then
@@ -1545,20 +1550,43 @@ if CLIENT then
 		local c = locked and Color(0,255,0) or Color(255,0,0)
 		local roundSize = 32
 
+		local ofsX, ofsY = -64, -64+8
+
 		local str1 = language.GetPhrase("#jcms_forcefield")
 		local str2 = language.GetPhrase("#jcms.terminal_" .. (locked and "active" or "inactive"))
-		draw.SimpleText(str1, "jcms_hud_big", w/2, h/2, color_bg, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
-		local tw, th = draw.SimpleText(str2, "jcms_hud_medium", w/2 + roundSize, h/2, color_bg, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
-		draw.RoundedBox(roundSize, w/2 - tw/2 - roundSize, h/2 + th/2 - roundSize/2, roundSize, roundSize, color_bg)
+		draw.SimpleText(str1, "jcms_hud_big", w/2+ofsX, h/2+ofsY, color_bg, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
+		local tw, th = draw.SimpleText(str2, "jcms_hud_medium", w/2+ofsX + roundSize, h/2+ofsY, color_bg, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+		draw.RoundedBox(roundSize, w/2+ofsX - tw/2 - roundSize, h/2+ofsY + th/2 - roundSize/2, roundSize, roundSize, color_bg)
 
 		cam.PushModelMatrix(jcms.terminal_getGlitchMatrix(), true)
 		render.OverrideBlend( true, BLEND_SRC_ALPHA, BLEND_ONE, BLENDFUNC_ADD)
-			draw.SimpleText(str1, "jcms_hud_big", w/2, h/2, color_fg, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
-			draw.SimpleText(str2, "jcms_hud_medium", w/2 + roundSize, h/2, c, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+			draw.SimpleText(str1, "jcms_hud_big", w/2+ofsX, h/2+ofsY, color_fg, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
+			draw.SimpleText(str2, "jcms_hud_medium", w/2+ofsX + roundSize, h/2+ofsY, c, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
 
 			local pad = 4
-			draw.RoundedBox(roundSize, w/2 - tw/2 - roundSize + pad, h/2 + th/2 - roundSize/2 + pad, roundSize - pad*2, roundSize - pad*2, c)
+			draw.RoundedBox(roundSize, w/2+ofsX - tw/2 - roundSize + pad, h/2+ofsY + th/2 - roundSize/2 + pad, roundSize - pad*2, roundSize - pad*2, c)
 		render.OverrideBlend( false )
 		cam.PopModelMatrix()
+
+		local btnId
+		if ent:GetNWBool("jcms_terminal_locked") then
+			local bx,by,bw,bh = 0 + 92, h - 48*3, 150, 48
+			if mx>=bx and my>=by and mx<=bx+bw and my<=by+bh then
+				surface.SetDrawColor(color_fg)
+				btnId = 0
+			else
+				surface.SetDrawColor(color_bg)
+			end
+			surface.DrawRect(bx,by,bw,bh)
+			cam.PushModelMatrix(jcms.terminal_getGlitchMatrix(), true)
+			render.OverrideBlend( true, BLEND_SRC_ALPHA, BLEND_ONE, BLENDFUNC_ADD)
+				draw.SimpleText("#jcms.terminal_unlock", "jcms_hud_small", bx + bw/2, by + bh/2, color_fg, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+				render.OverrideBlend( false )
+			cam.PopModelMatrix()
+		end
+		
+		-- 	surface.DrawRect(0,0,w,h)
+
+		return btnId
 	end
 end
