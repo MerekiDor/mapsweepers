@@ -1064,13 +1064,13 @@ jcms.MAPGEN_CONSTRUCT_DIAMETER = math.sqrt(82411875)
 		end
 	end
 	
-	function jcms.mapgen_DemonstrateList(list)
+	function jcms.mapgen_DemonstrateList(list, col)
 		if type(list) == "table" then
 			timer.Simple(0.5, function()
 				local u = Vector(0, 0, 4)
 				local n = #list
 				for i, area in ipairs(list) do
-					local col = HSVToColor(i/n*360, 0.75, 0.9)
+					local col = col or HSVToColor(i/n*360, 0.75, 0.9)
 					debugoverlay.Triangle(area:GetCorner(2)+u, area:GetCorner(1)+u, area:GetCorner(0)+u, 3, col)
 					debugoverlay.Triangle(area:GetCorner(2)+u, area:GetCorner(0)+u, area:GetCorner(3)+u, 3, col)
 				end

@@ -95,28 +95,214 @@ prefabs.combine_floorturrets = {
 	end
 }
 
---[[
 prefabs.combine_shieldwall = {
 	
-	natural = true, --TODO: Remove
+	natural = false, -- TODO: Set to true
 	weight = 0.12,
 
 	check = function(area)
-		
+		local minsize = 200
+		local maxsize = 2000
+		local minsize_alt = 130
+
+		if jcms.mapdata.areaDepths[ area ] > 2 then
+			return false
+		end
+
+		local sizeX = area:GetSizeX()
+		local sizeY = area:GetSizeY()
+
+		if (sizeX < minsize or sizeX > maxsize) or (sizeY < minsize or sizeY > maxsize) then
+			-- still salvageable if it's a tiny area in a doorway
+			local biggestSize = math.max(sizeX, sizeY)
+			local smallestSize = math.min(sizeX, sizeY)
+			if (biggestSize < minsize_alt) or (biggestSize > maxsize) or (smallestSize < 32) or (smallestSize >= minsize) then
+				return false
+			end
+
+			local totals = {}
+			local dictSide = {}
+			local dictPriority = {}
+			local function addToDict(what, side, priority)
+				if type(what) == "CNavArea" then
+					if what == area then return end
+					if (not dictPriority[what]) or (dictPriority[what] < priority) then
+						dictSide[what] = side
+						dictPriority[what] = priority
+					end
+				elseif type(what) == "table" then
+					for i, v in ipairs(what) do
+						addToDict(v, side, priority)
+					end
+				end
+			end
+
+			for side=1, 4 do
+				totals[side] = 0
+				
+				for i, a in ipairs(area:GetAdjacentAreasAtSide(side - 1)) do
+					addToDict(a, side, 2)
+
+					for sideOther=1, 4 do
+						if (side-1) == ( (sideOther+1)%4 ) then continue end -- Don't go into the opposite direction
+						addToDict(a:GetAdjacentAreasAtSide(sideOther), side, 1)
+					end
+				end
+			end
+
+			for a, side in pairs(dictSide) do
+				totals[side] = totals[side] + a:GetSizeX()*a:GetSizeY()
+			end
+
+			local minareas = 370*370
+			if not ((totals[1] >= minareas and totals[2] < minareas and totals[3] >= minareas and totals[4] < minareas)
+			or (totals[1] < minareas and totals[2] >= minareas and totals[3] < minareas and totals[4] >= minareas)) then
+				return false
+			end
+		end
+
+		if not jcms.mapgen_AreaFlat(area) then
+			return false
+		end
+
+		local origins = {}
+		local divx = math.max(1, math.ceil( math.floor(sizeX / minsize) / 2 ))
+		local divy = math.max(1, math.ceil( math.floor(sizeY / minsize) / 2 ))
+
+		local corners = {}
+		for i=1, 4 do corners[i] = area:GetCorner(i-1) end
+		local midpoints = {}
+		for i=1, 4 do midpoints[i] = LerpVector(0.5, corners[i], corners[(i%4)+1]) end
+
+		local pad = 0.25
+		for i=1, divx do
+			local frac = (divx == 1) and 0.5 or math.Remap(i, 1-pad, divx+pad, 0, 1)
+			table.insert(origins, LerpVector(frac, midpoints[2], midpoints[4]))
+		end
+
+		if not (divx == 1 and divy == 1) then
+			for i=1, divy do
+				local frac = (divy == 1) and 0.5 or math.Remap(i, 1-pad, divy+pad, 0, 1)
+				table.insert(origins, LerpVector(frac, midpoints[1], midpoints[3]))
+			end
+		end
+
+		table.Shuffle(origins)
+
+		local traceLen = math.max( sizeX, sizeY ) + 180
+		local dirs = {
+			Vector(traceLen/2, 0, 0),
+			Vector(0, traceLen/2, 0),
+		}
+
+		local traceRes = {}
+		local traceData = {
+			output = traceRes,
+			mask = MASK_SOLID_BRUSHONLY
+		}
+
+		local raiseVector = Vector(0, 0, 24)
+
+		for i, origin in ipairs(origins) do
+			origin:Add(raiseVector)
+			traceData.start = origin
+
+			for j, dir in ipairs(dirs) do 
+				traceData.endpos = Vector(traceData.start)
+				traceData.endpos:Add(dir)
+				util.TraceLine(traceData)
+
+				if traceRes.Hit then
+					local v1 = Vector(traceRes.HitPos)
+					v1:Sub(raiseVector)
+
+					traceData.endpos:Sub(dir)
+					traceData.endpos:Sub(dir)
+					util.TraceLine(traceData)
+
+					if traceRes.Hit then
+						local v2 = Vector(traceRes.HitPos)
+						v2:Sub(raiseVector)
+						
+						origin:Sub(raiseVector)
+						dir:Normalize()
+
+						return true, {
+							origin = origin, 
+							dir = dir,
+							len = v1:Distance(v2),
+							v1 = v1,
+							v2 = v2
+						}
+					end
+				end
+			end
+		end
 	end,
 
 	stamp = function(area, data)
-		--models/props_combine/combine_fence01a.mdl --left
-		--models/props_combine/combine_fence01b.mdl --right
+		local raiseVector = Vector(0, 0, 32)
+		local ang = data.dir:Angle()
+		ang:RotateAroundAxis(jcms.vectorUp, -90)
+		
+		local prop1 = ents.Create("prop_dynamic")
+		prop1:SetModel("models/props_combine/combine_fence01a.mdl")
+		prop1:SetPos(data.v1 + raiseVector)
+		prop1:SetAngles(ang)
+		prop1:Spawn()
+		prop1:PhysicsInitStatic(SOLID_NONE)
+		
+		local prop2 = ents.Create("prop_dynamic")
+		prop2:SetModel("models/props_combine/combine_fence01b.mdl")
+		prop2:SetPos(data.v2 + raiseVector)
+		prop2:SetAngles(ang)
+		prop2:Spawn()
+		prop2:PhysicsInitStatic(SOLID_NONE)
 
-		--models/props_combine/combine_interface001a.mdl --Terminal
-		--use skin 2
+		local height = 172
+		local field = ents.Create("jcms_forcefield")
+		field:SetupForceField(data.v1, data.v2, height)
+		field:Spawn()
 
-		--outland_10.shieldwall_on
-		--outland_10.shieldwall_off
+		local termSide = math.random() < 0.5 -- TODO Maybe choose the most visible/safe of two
+		local termPos1 = termSide and data.v1 or data.v2
+		local termPos2 = Vector(termPos1)
+		do
+			local fwd = ang:Forward()
+			local right = ang:Right()
 
-		--combine.sheild_loop
-		--combine.sheild_touch
+			right:Mul( termSide and 1 or -1 )
+			right:Mul(18)
+			termPos1:Add(right)
+			termPos2:Add(right)
+
+			fwd:Mul(12)
+			termPos1:Add(fwd)
+			termPos2:Sub(fwd)
+		end
+
+		local term1 = ents.Create("jcms_terminal")
+		term1:SetPos(termPos1)
+		term1:SetAngles(ang)
+		term1:Spawn()
+		term1:InitAsTerminal("models/props_combine/combine_interface001a.mdl", "combine_shieldwall")
+		term1:SetSkin(1)
+
+		ang:RotateAroundAxis(jcms.vectorUp, 180)
+		local term2 = ents.Create("jcms_terminal")
+		term2:SetPos(termPos2)
+		term2:SetAngles(ang)
+		term2:Spawn()
+		term2:InitAsTerminal("models/props_combine/combine_interface001a.mdl", "combine_shieldwall")
+		term2:SetSkin(1)
+
+		term1.jcms_forceField = field
+		term2.jcms_forceField = field
+		term1.jcms_otherTerminal = term2
+		term2.jcms_otherTerminal = term1
+
+		-- Initially made them the same, but I wanna avoid having two rare hack types on both sides. Probably would be jarring.
+		-- Besides, maybe having different types could lead to some fun interactions. Feel free to uncomment though -M
+		--term2.jcms_hackType = term1.jcms_hackType
 	end	
 }
---]]

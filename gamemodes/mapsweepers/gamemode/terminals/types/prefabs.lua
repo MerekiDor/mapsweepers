@@ -638,6 +638,62 @@ if SERVER then
 			end
 		end
 	}
+
+	terms.combine_shieldwall = {
+		command = function() return false end,
+
+		generate = function(ent)
+			if not ent:GetNWBool("jcms_terminal_locked") then
+				local otherEnt = ent.jcms_otherTerminal
+				if IsValid(otherEnt) then
+					otherEnt:SetNWBool("jcms_terminal_locked", false)
+					local currentType = otherEnt:GetNWString("jcms_terminal_modeType")
+
+					if currentType == otherEnt.jcms_hackType then
+						jcms.terminal_ToPurpose(otherEnt)
+					end
+
+					otherEnt.jcms_hackType = nil
+					otherEnt.jcms_hackedBy = ent.jcms_hackedBy
+					otherEnt.jcms_manuallyHacked = ent.jcms_manuallyHacked
+					otherEnt:SetNWString("jcms_terminal_theme", ent:GetNWString("jcms_terminal_theme"))
+				end
+
+				local fieldEnt = ent.jcms_forceField
+				if IsValid(fieldEnt) then
+					-- If you wanna separate the normal vs evil and fucked up one, then you don't need
+					-- the code below, only fieldEnt:SetFieldEnabled(false) inside this block and that's it.
+					
+					fieldEnt:SetFieldContentsMask(0)
+					fieldEnt:SetFieldColor(Vector(1, 0, 0))
+
+					fieldEnt.jcms_nextDissolve = 0
+					fieldEnt.jcms_dissolveCooldown = 3 -- TODO Balance.
+
+					fieldEnt.jcms_OnTouch = function(fld, victim)
+						-- TODO PVP support? Although getting annihilated doesn't sound like a great mechanic.
+						local ct = CurTime()
+						if ct < fld.jcms_nextDissolve then
+							return
+						end
+
+						if jcms.team_GoodTarget(victim) and jcms.team_NPC(victim) then
+							victim:Dissolve(3)
+							-- TODO Make sure 'ent.jcms_hackedBy' player counts as the killer
+							fld.jcms_nextDissolve = ct + fld.jcms_dissolveCooldown
+							fld:SetFieldEnabled(false)
+						end
+
+						timer.Simple(fld.jcms_dissolveCooldown, function()
+							if IsValid(fld) then
+								fld:SetFieldEnabled(true)
+							end
+						end)
+					end
+				end
+			end
+		end
+	}
 end
 
 if CLIENT then
@@ -705,7 +761,6 @@ if CLIENT then
 		render.OverrideBlend( false )
 		return btnId
 	end
-
 
 	terms.cash_cache = function(ent, mx, my, w, h, modedata)
 		local color_bg, color_fg, color_accent = jcms.terminal_GetColors(ent)
@@ -1476,5 +1531,34 @@ if CLIENT then
 		elseif buttonId > 0 then
 			return buttonId
 		end
+	end
+
+	terms.combine_shieldwall = function(ent, mx, my, w, h, modedata)
+		local locked = ent:GetNWInt("jcms_terminal_locked")
+		local color_bg, color_fg, color_accent = jcms.terminal_GetColors(ent)
+
+		-- WIP Graphics but better than nothing.
+
+		-- If you wanna split graphics for instakilling/regular field 
+		-- then I'd use modedata for that, but for now it's empty
+
+		local c = locked and Color(0,255,0) or Color(255,0,0)
+		local roundSize = 32
+
+		local str1 = language.GetPhrase("#jcms_forcefield")
+		local str2 = language.GetPhrase("#jcms.terminal_" .. (locked and "active" or "inactive"))
+		draw.SimpleText(str1, "jcms_hud_big", w/2, h/2, color_bg, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
+		local tw, th = draw.SimpleText(str2, "jcms_hud_medium", w/2 + roundSize, h/2, color_bg, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+		draw.RoundedBox(roundSize, w/2 - tw/2 - roundSize, h/2 + th/2 - roundSize/2, roundSize, roundSize, color_bg)
+
+		cam.PushModelMatrix(jcms.terminal_getGlitchMatrix(), true)
+		render.OverrideBlend( true, BLEND_SRC_ALPHA, BLEND_ONE, BLENDFUNC_ADD)
+			draw.SimpleText(str1, "jcms_hud_big", w/2, h/2, color_fg, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
+			draw.SimpleText(str2, "jcms_hud_medium", w/2 + roundSize, h/2, c, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+
+			local pad = 4
+			draw.RoundedBox(roundSize, w/2 - tw/2 - roundSize + pad, h/2 + th/2 - roundSize/2 + pad, roundSize - pad*2, roundSize - pad*2, c)
+		render.OverrideBlend( false )
+		cam.PopModelMatrix()
 	end
 end
