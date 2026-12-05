@@ -639,66 +639,113 @@ if SERVER then
 		end
 	}
 
-	terms.combine_shieldwall = {
-		command = function(ent, cmd, data, ply)
-			if cmd == 0 then
-				jcms.terminal_ToUnlock(ent)
-				return true
-			end
-		end,
+	-- // Shield Walls
+		terms.combine_shieldwall = {
+			command = function(ent, cmd, data, ply)
+				if cmd == 0 then
+					jcms.terminal_ToUnlock(ent)
+					return true
+				end
+			end,
 
-		generate = function(ent)
-			if not ent:GetNWBool("jcms_terminal_locked") then
-				local otherEnt = ent.jcms_otherTerminal
-				if IsValid(otherEnt) then
-					otherEnt:SetNWBool("jcms_terminal_locked", false)
-					local currentType = otherEnt:GetNWString("jcms_terminal_modeType")
+			generate = function(ent)
+				if not ent:GetNWBool("jcms_terminal_locked") then
+					local otherEnt = ent.jcms_otherTerminal
+					if IsValid(otherEnt) then
+						otherEnt:SetNWBool("jcms_terminal_locked", false)
+						local currentType = otherEnt:GetNWString("jcms_terminal_modeType")
 
-					if currentType == otherEnt.jcms_hackType then
-						jcms.terminal_ToPurpose(otherEnt)
+						if currentType == otherEnt.jcms_hackType then
+							jcms.terminal_ToPurpose(otherEnt)
+						end
+
+						otherEnt.jcms_hackType = nil
+						otherEnt.jcms_hackedBy = ent.jcms_hackedBy
+						otherEnt.jcms_manuallyHacked = ent.jcms_manuallyHacked
+						otherEnt:SetNWString("jcms_terminal_theme", ent:GetNWString("jcms_terminal_theme"))
 					end
 
-					otherEnt.jcms_hackType = nil
-					otherEnt.jcms_hackedBy = ent.jcms_hackedBy
-					otherEnt.jcms_manuallyHacked = ent.jcms_manuallyHacked
-					otherEnt:SetNWString("jcms_terminal_theme", ent:GetNWString("jcms_terminal_theme"))
+					local fieldEnt = ent.jcms_forceField
+					if IsValid(fieldEnt) then
+						fieldEnt:SetFieldEnabled(false)
+					end
 				end
+			end
+		}
+		
+		--Disintegrates enemies when turned on (WIP)
+		terms.jcorp_shieldwall = {
+			command = function(ent, cmd, data, ply)
+				if cmd == 0 then
+					jcms.terminal_ToUnlock(ent)
+					return true
+				end
+			end,
 
-				local fieldEnt = ent.jcms_forceField
-				if IsValid(fieldEnt) then
-					-- If you wanna separate the normal vs evil and fucked up one, then you don't need
-					-- the code below, only fieldEnt:SetFieldEnabled(false) inside this block and that's it.
+			generate = function(ent)
+				if not ent:GetNWBool("jcms_terminal_locked") then
+					local otherEnt = ent.jcms_otherTerminal
+					if IsValid(otherEnt) then
+						otherEnt:SetNWBool("jcms_terminal_locked", false)
+						local currentType = otherEnt:GetNWString("jcms_terminal_modeType")
+
+						if currentType == otherEnt.jcms_hackType then
+							jcms.terminal_ToPurpose(otherEnt)
+						end
+
+						otherEnt.jcms_hackType = nil
+						otherEnt.jcms_hackedBy = ent.jcms_hackedBy
+						otherEnt.jcms_manuallyHacked = ent.jcms_manuallyHacked
+						otherEnt:SetNWString("jcms_terminal_theme", ent:GetNWString("jcms_terminal_theme"))
+					end
+
 					
-					fieldEnt:SetFieldContentsMask(0)
-					fieldEnt:SetFieldColor(Vector(1, 0, 0))
+					local fieldEnt = ent.jcms_forceField
+					if IsValid(fieldEnt) then
+						fieldEnt:SetFieldEnabled(true)
+						
+						fieldEnt:SetFieldContentsMask(0)
+						fieldEnt:SetFieldColor(Vector(2, 0, 0))
 
-					fieldEnt.jcms_nextDissolve = 0
-					fieldEnt.jcms_dissolveCooldown = 3 -- TODO Balance.
+						fieldEnt.jcms_nextDissolve = 0
+						fieldEnt.jcms_dissolveCooldown = 10
 
-					fieldEnt.jcms_OnTouch = function(fld, victim)
-						-- TODO PVP support? Although getting annihilated doesn't sound like a great mechanic.
-						local ct = CurTime()
-						if ct < fld.jcms_nextDissolve then
-							return
-						end
-
-						if jcms.team_GoodTarget(victim) and jcms.team_NPC(victim) then
-							victim:Dissolve(3)
-							-- TODO Make sure 'ent.jcms_hackedBy' player counts as the killer
-							fld.jcms_nextDissolve = ct + fld.jcms_dissolveCooldown
-							fld:SetFieldEnabled(false)
-						end
-
-						timer.Simple(fld.jcms_dissolveCooldown, function()
-							if IsValid(fld) then
-								fld:SetFieldEnabled(true)
+						fieldEnt.jcms_OnTouch = function(fld, victim)
+							-- TODO PVP support? Although getting annihilated doesn't sound like a great mechanic. --I'd probably just make it team-coloured and not bother adding any extra functionality - j
+							local ct = CurTime()
+							if ct < fld.jcms_nextDissolve then
+								return
 							end
-						end)
+
+							if jcms.team_GoodTarget(victim) and jcms.team_NPC(victim) then
+								--Dissolve / instakill the target
+								local dmgInfo = DamageInfo()
+								dmgInfo:SetDamage( victim:GetMaxHealth() )
+								dmgInfo:SetDamageForce( jcms.vectorOrigin )
+								dmgInfo:SetAttacker(ent.jcms_hackedBy)
+								dmgInfo:SetInflictor(fieldEnt)
+								dmgInfo:SetDamageType(DMG_DISSOLVE)
+								dmgInfo:SetReportedPosition(victim:WorldSpaceCenter())
+								dmgInfo:SetDamagePosition(victim:WorldSpaceCenter())
+								victim:TakeDamageInfo(dmgInfo)
+
+								--TODO: Sound-FX on the victim
+								
+								fld.jcms_nextDissolve = ct + fld.jcms_dissolveCooldown
+								fld:SetFieldEnabled(false)
+							end
+
+							timer.Simple(fld.jcms_dissolveCooldown, function()
+								if IsValid(fld) then
+									fld:SetFieldEnabled(true)
+								end
+							end)
+						end
 					end
 				end
 			end
-		end
-	}
+		}
+	-- // }}}
 end
 
 if CLIENT then
@@ -1538,55 +1585,109 @@ if CLIENT then
 		end
 	end
 
-	terms.combine_shieldwall = function(ent, mx, my, w, h, modedata)
-		local locked = ent:GetNWInt("jcms_terminal_locked")
-		local color_bg, color_fg, color_accent = jcms.terminal_GetColors(ent)
+	-- // Shield Walls {{{
+		terms.combine_shieldwall = function(ent, mx, my, w, h, modedata)
+			local locked = ent:GetNWInt("jcms_terminal_locked")
+			local color_bg, color_fg, color_accent = jcms.terminal_GetColors(ent)
 
-		-- WIP Graphics but better than nothing.
+			-- WIP Graphics but better than nothing.
 
-		-- If you wanna split graphics for instakilling/regular field 
-		-- then I'd use modedata for that, but for now it's empty
+			-- If you wanna split graphics for instakilling/regular field 
+			-- then I'd use modedata for that, but for now it's empty
 
-		local c = locked and Color(0,255,0) or Color(255,0,0)
-		local roundSize = 32
+			local c = locked and Color(0,255,0) or Color(255,0,0)
+			local roundSize = 32
 
-		local ofsX, ofsY = -64, -64+8
+			local ofsX, ofsY = -64, -64+8
 
-		local str1 = language.GetPhrase("#jcms_forcefield")
-		local str2 = language.GetPhrase("#jcms.terminal_" .. (locked and "active" or "inactive"))
-		draw.SimpleText(str1, "jcms_hud_big", w/2+ofsX, h/2+ofsY, color_bg, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
-		local tw, th = draw.SimpleText(str2, "jcms_hud_medium", w/2+ofsX + roundSize, h/2+ofsY, color_bg, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
-		draw.RoundedBox(roundSize, w/2+ofsX - tw/2 - roundSize, h/2+ofsY + th/2 - roundSize/2, roundSize, roundSize, color_bg)
+			local str1 = language.GetPhrase("#jcms_forcefield")
+			local str2 = language.GetPhrase("#jcms.terminal_" .. (locked and "active" or "inactive"))
+			draw.SimpleText(str1, "jcms_hud_big", w/2+ofsX, h/2+ofsY, color_bg, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
+			local tw, th = draw.SimpleText(str2, "jcms_hud_medium", w/2+ofsX + roundSize, h/2+ofsY, color_bg, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+			draw.RoundedBox(roundSize, w/2+ofsX - tw/2 - roundSize, h/2+ofsY + th/2 - roundSize/2, roundSize, roundSize, color_bg)
 
-		cam.PushModelMatrix(jcms.terminal_getGlitchMatrix(), true)
-		render.OverrideBlend( true, BLEND_SRC_ALPHA, BLEND_ONE, BLENDFUNC_ADD)
-			draw.SimpleText(str1, "jcms_hud_big", w/2+ofsX, h/2+ofsY, color_fg, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
-			draw.SimpleText(str2, "jcms_hud_medium", w/2+ofsX + roundSize, h/2+ofsY, c, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
-
-			local pad = 4
-			draw.RoundedBox(roundSize, w/2+ofsX - tw/2 - roundSize + pad, h/2+ofsY + th/2 - roundSize/2 + pad, roundSize - pad*2, roundSize - pad*2, c)
-		render.OverrideBlend( false )
-		cam.PopModelMatrix()
-
-		local btnId
-		if ent:GetNWBool("jcms_terminal_locked") then
-			local bx,by,bw,bh = 0 + 92, h - 48*3, 150, 48
-			if mx>=bx and my>=by and mx<=bx+bw and my<=by+bh then
-				surface.SetDrawColor(color_fg)
-				btnId = 0
-			else
-				surface.SetDrawColor(color_bg)
-			end
-			surface.DrawRect(bx,by,bw,bh)
 			cam.PushModelMatrix(jcms.terminal_getGlitchMatrix(), true)
 			render.OverrideBlend( true, BLEND_SRC_ALPHA, BLEND_ONE, BLENDFUNC_ADD)
-				draw.SimpleText("#jcms.terminal_unlock", "jcms_hud_small", bx + bw/2, by + bh/2, color_fg, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-				render.OverrideBlend( false )
-			cam.PopModelMatrix()
-		end
-		
-		-- 	surface.DrawRect(0,0,w,h)
+				draw.SimpleText(str1, "jcms_hud_big", w/2+ofsX, h/2+ofsY, color_fg, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
+				draw.SimpleText(str2, "jcms_hud_medium", w/2+ofsX + roundSize, h/2+ofsY, c, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
 
-		return btnId
-	end
+				local pad = 4
+				draw.RoundedBox(roundSize, w/2+ofsX - tw/2 - roundSize + pad, h/2+ofsY + th/2 - roundSize/2 + pad, roundSize - pad*2, roundSize - pad*2, c)
+			render.OverrideBlend( false )
+			cam.PopModelMatrix()
+
+			local btnId
+			if ent:GetNWBool("jcms_terminal_locked") then
+				local bx,by,bw,bh = 0 + 92, h - 48*3, 150, 48
+				if mx>=bx and my>=by and mx<=bx+bw and my<=by+bh then
+					surface.SetDrawColor(color_fg)
+					btnId = 0
+				else
+					surface.SetDrawColor(color_bg)
+				end
+				surface.DrawRect(bx,by,bw,bh)
+				cam.PushModelMatrix(jcms.terminal_getGlitchMatrix(), true)
+				render.OverrideBlend( true, BLEND_SRC_ALPHA, BLEND_ONE, BLENDFUNC_ADD)
+					draw.SimpleText("#jcms.terminal_unlock", "jcms_hud_small", bx + bw/2, by + bh/2, color_fg, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+					render.OverrideBlend( false )
+				cam.PopModelMatrix()
+			end
+			
+			-- 	surface.DrawRect(0,0,w,h)
+
+			return btnId
+		end
+
+		-- TODO: WIP / Placeholder
+		terms.jcorp_shieldwall = function(ent, mx, my, w, h, modedata)
+			local locked = ent:GetNWInt("jcms_terminal_locked")
+			local color_bg, color_fg, color_accent = jcms.terminal_GetColors(ent)
+
+			local c = locked and Color(0,128,255) or Color(0,255,0)
+			local roundSize = 32
+
+			local ofsX, ofsY = -64, -64+8
+
+			local str1 = language.GetPhrase([=[JCorp DOOM field]=])
+			local str2 = language.GetPhrase([=[(of doom)]=])
+			local str3 = language.GetPhrase("#jcms.terminal_" .. (locked and "inactive" or "active"))
+			local btw, bth = draw.SimpleText(str1, "jcms_hud_big", w/2+ofsX, h/2+ofsY, color_bg, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
+			draw.SimpleText(str2, "jcms_hud_small", w/2+ofsX + btw/2, h/2+ofsY+bth/8 + 4, color_bg, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
+
+			local tw, th = draw.SimpleText(str3, "jcms_hud_medium", w/2+ofsX + roundSize, h/2+ofsY, color_bg, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+			draw.RoundedBox(roundSize, w/2+ofsX - tw/2 - roundSize, h/2+ofsY + th/2 - roundSize/2, roundSize, roundSize, color_bg)
+
+			cam.PushModelMatrix(jcms.terminal_getGlitchMatrix(), true)
+			render.OverrideBlend( true, BLEND_SRC_ALPHA, BLEND_ONE, BLENDFUNC_ADD)
+				draw.SimpleText(str1, "jcms_hud_big", w/2+ofsX, h/2+ofsY, color_fg, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
+				draw.SimpleText(str2, "jcms_hud_small", w/2+ofsX + btw/2, h/2+ofsY+bth/8 + 4, color_fg, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
+				draw.SimpleText(str3, "jcms_hud_medium", w/2+ofsX + roundSize, h/2+ofsY, c, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+
+				local pad = 4
+				draw.RoundedBox(roundSize, w/2+ofsX - tw/2 - roundSize + pad, h/2+ofsY + th/2 - roundSize/2 + pad, roundSize - pad*2, roundSize - pad*2, c)
+			render.OverrideBlend( false )
+			cam.PopModelMatrix()
+
+			local btnId
+			if ent:GetNWBool("jcms_terminal_locked") then
+				local bx,by,bw,bh = 0 + 92, h - 48*3, 150, 48
+				if mx>=bx and my>=by and mx<=bx+bw and my<=by+bh then
+					surface.SetDrawColor(color_fg)
+					btnId = 0
+				else
+					surface.SetDrawColor(color_bg)
+				end
+				surface.DrawRect(bx,by,bw,bh)
+				cam.PushModelMatrix(jcms.terminal_getGlitchMatrix(), true)
+				render.OverrideBlend( true, BLEND_SRC_ALPHA, BLEND_ONE, BLENDFUNC_ADD)
+					draw.SimpleText("#jcms.terminal_unlock", "jcms_hud_small", bx + bw/2, by + bh/2, color_fg, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+					render.OverrideBlend( false )
+				cam.PopModelMatrix()
+			end
+			
+			-- 	surface.DrawRect(0,0,w,h)
+
+			return btnId
+		end
+	-- // }}}
 end

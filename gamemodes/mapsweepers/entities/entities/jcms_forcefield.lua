@@ -29,18 +29,31 @@ ENT.Category = "Map Sweepers"
 ENT.Spawnable = false
 ENT.RenderGroup = RENDERGROUP_TRANSLUCENT
 
+jcms.FORCEFIELD_TYPE_COMBINE = 0
+jcms.FORCEFIELD_TYPE_JCORP = 1
+jcms.FORCEFIELD_TYPE_DAMAGED = 2
+
+
 function ENT:SetupDataTables()
 	self:NetworkVar("Bool", 0, "FieldEnabled")
 	self:NetworkVar("Int", 0, "FieldHeight")
 	self:NetworkVar("Int", 1, "FieldContentsMask")
 	self:NetworkVar("Vector", 0, "DiffVec") -- other position of the barrier, relative to pos
 	self:NetworkVar("Vector", 1, "FieldColor")
+	self:NetworkVar("Int", 2, "FieldType")
 
 	if SERVER then
 		self:SetFieldContentsMask(CONTENTS_PLAYERCLIP)
 		self:NetworkVarNotify("FieldEnabled", function(ent, name, old, new)
 			if old ~= new then
 				ent:EmitSound("outland_10.shieldwall_" .. (new and "on" or "off"))
+
+				if self.jcms_fencePostProps then	--Called before init unfortunately
+					local skin = new and 0 or 1
+					for i, ent in ipairs(self.jcms_fencePostProps) do
+						ent:SetSkin(skin)
+					end
+				end
 			end
 		end)
 	end
@@ -52,7 +65,10 @@ function ENT:Initialize()
 	end
 
 	if SERVER then
+		self.jcms_fencePostProps = {}
 		self:RebuildCollisionMesh()
+		self:SetFieldColor(Vector(1,1,1))
+		self:SetFieldType(jcms.FORCEFIELD_TYPE_COMBINE)
 	end
 end
 
@@ -112,6 +128,7 @@ end
 
 if CLIENT then
 	ENT.mat = Material("effects/combineshield/comshieldwall3")
+	ENT.mat_white = Material("effects/combineshield/comshieldwall") --Colourable version
 
 	function ENT:Think()
 		-- TODO sound
@@ -186,8 +203,13 @@ if CLIENT then
 		end
 
 		if m and m:IsValid() then
-			render.SetMaterial(selfTbl.mat)
-			m:Draw()
+			local mat = self:GetFieldType() == jcms.FORCEFIELD_TYPE_COMBINE and self.mat or self.mat_white
+			
+			local oldCol = mat:GetVector("$color") --This probably isn't the most performant method, but it works.
+			mat:SetVector("$color", self:GetFieldColor())
+				render.SetMaterial(mat)
+				m:Draw()
+			mat:SetVector("$color", oldCol)
 		end
 	end
 end

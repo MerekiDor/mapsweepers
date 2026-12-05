@@ -246,14 +246,14 @@ prefabs.combine_shieldwall = {
 		
 		local prop1 = ents.Create("prop_dynamic")
 		prop1:SetModel("models/props_combine/combine_fence01a.mdl")
-		prop1:SetPos(data.v1 + raiseVector)
+		prop1:SetPos(data.v1 + raiseVector + ang:Forward()*1.6)
 		prop1:SetAngles(ang)
 		prop1:Spawn()
 		prop1:PhysicsInitStatic(SOLID_NONE)
 		
 		local prop2 = ents.Create("prop_dynamic")
 		prop2:SetModel("models/props_combine/combine_fence01b.mdl")
-		prop2:SetPos(data.v2 + raiseVector)
+		prop2:SetPos(data.v2 + raiseVector + ang:Forward()*1.6)
 		prop2:SetAngles(ang)
 		prop2:Spawn()
 		prop2:PhysicsInitStatic(SOLID_NONE)
@@ -262,6 +262,8 @@ prefabs.combine_shieldwall = {
 		local field = ents.Create("jcms_forcefield")
 		field:SetupForceField(data.v1, data.v2, height)
 		field:Spawn()
+
+		field.jcms_fencePostProps = {prop1, prop2}
 
 		local termSide = math.random() < 0.5 -- TODO Maybe choose the most visible/safe of two
 		local termPos1 = termSide and data.v1 or data.v2
