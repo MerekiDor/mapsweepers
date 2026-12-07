@@ -36,7 +36,7 @@ local nmt = FindMetaTable("NPC")
 	hook.Add("PlayerSwitchWeapon", "jcms_WepSwitchFOVFix", function(ply, oldWep, newWep)
 		timer.Simple(0.1, function() --*Yes, this has an actual purpose.* This might be an m9k issue but fov often gets fucked when switching. This resets it.
 			if IsValid(ply) then
-				ply:SetFOV(ply:GetFOV())
+				ply:SetFOV(ply:GetInfoNum("fov_desired",75)) -- 75 is the default value for fov_desired convar
 			end
 		end)
 	end)
