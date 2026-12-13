@@ -3080,15 +3080,8 @@
 			if jcms.locPly:GetNWBool("jcms_evacuated") then return end
 			if jcms.locPly:GetNWInt("jcms_desiredteam") ~= 1 then return end
 
-			local myPvpTeam = jcms.locPly:GetNWInt("jcms_pvpTeam", -1)
-			local respawns = jcms.util_GetRespawnCount(myPvpTeam, jcms.locPly)
-			
 			jcms.setup3d2dCentral("top")
-			if respawns > 0 then
 				jcms.hud_SpectatorDraw_RespawnInfo()
-			else
-				jcms.hud_SpectatorDraw_NoRespawnInfo()
-			end
 			cam.End3D2D()
 		end
 	end
@@ -3156,6 +3149,28 @@
 			strw = strw + 64
 			
 		-- // }}}
+
+
+		--I'd much rather this not be here at all because it takes up a bunch of space and doesn't give you any information that isn't already communicated on the HUD. -j
+		local myPvpTeam = jcms.locPly:GetNWInt("jcms_pvpTeam", -1)
+		local respawns = jcms.util_GetRespawnCount(myPvpTeam, jcms.locPly)
+		
+		if respawns == 0 then 
+			local me = jcms.locPly
+			local off = 4
+			
+			local str1 = "#jcms.norespawns1"
+			local str2 = "#jcms.norespawns2"
+	
+			draw.SimpleText(str1, "jcms_hud_big", 0, 256+100, jcms.color_dark, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+			draw.SimpleText(str1, "jcms_hud_big", 0, 256+100-off, jcms.color_bright, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+	
+			if jcms.orders[ "respawnbeacon" ] then -- accounts for pvp as well
+				draw.SimpleText(str2, "jcms_hud_medium", 0, 256+180, jcms.color_dark, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+				draw.SimpleText(str2, "jcms_hud_medium", 0, 256+180-off, jcms.color_bright, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+			end
+		end
+
 
 		-- // Decorators {{{
 			--x,y,w,h
