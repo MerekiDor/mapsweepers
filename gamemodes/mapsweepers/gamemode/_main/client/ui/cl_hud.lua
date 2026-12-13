@@ -2222,18 +2222,34 @@
 			surface.SetDrawColor(colDark)
 			surface.DrawTexturedRectRotated(-tw/2-12, 64, 32*blend, 32*blend, 0)
 
+			local entTbl = ent:GetTable()
+			local hpMax = ent:GetMaxHealth()
 			local hpw = math.max(96, tw*2.5)*blend
 			local hph = math.max(8, hpw/32)
 			local hpFrac = ent:GetNWFloat("HealthFraction", -1)
 			if hpFrac == -1 then
-				hpFrac = ent:Health() / ent:GetMaxHealth()
+				hpFrac = ent:Health() / hpMax
 			end
 			hpFrac = math.Clamp(hpFrac, 0, 1)
+			
+			if (not entTbl.jcms_bossBarHpFrac) or (blend < 0.95) then
+				entTbl.jcms_bossBarHpFrac = hpFrac
+				entTbl.jcms_bossBarHurtTime = 0
+			else
+				if hpFrac < entTbl.jcms_bossBarHpFrac then
+					entTbl.jcms_bossBarHurtTime = (entTbl.jcms_bossBarHurtTime or 0) + FrameTime()
+				else
+					entTbl.jcms_bossBarHurtTime = 0
+				end
+
+				local speed = 1 - 1/(math.max(0, entTbl.jcms_bossBarHurtTime-1)+1)
+				entTbl.jcms_bossBarHpFrac = math.max(hpFrac, entTbl.jcms_bossBarHpFrac - FrameTime()*speed)
+			end
 
 			local shield = ent:GetNWInt("jcms_sweeperShield", 0)
 			local shieldMax = ent:GetNWInt("jcms_sweeperShield_max", 0)
-			local shieldFrac = math.Clamp(shield / ent:GetMaxHealth(), 0, 1)
-			local shieldMaxFrac = math.Clamp(shieldMax / ent:GetMaxHealth(), 0, 1)
+			local shieldFrac = math.Clamp(shield / hpMax, 0, 1)
+			local shieldMaxFrac = math.Clamp(shieldMax / hpMax, 0, 1)
 			surface.DrawRect(-hpw/2, 100, hpw, hph)
 
 			render.OverrideBlend( true, BLEND_SRC_ALPHA, BLEND_ONE, BLENDFUNC_ADD )
@@ -2244,6 +2260,13 @@
 				surface.DrawRect(-hpw/2, 96, hpw*hpFrac, hph)
 				if hpFrac < 1 then
 					jcms.hud_DrawStripedRect(-hpw/2+hpw*hpFrac, 96+hph/4, hpw*(1-hpFrac), hph/2, 64, time*64)
+
+					local diff = entTbl.jcms_bossBarHpFrac - hpFrac
+					if diff > 0 then
+						local pad = 2
+						surface.SetDrawColor(jcms.color_alert)
+						surface.DrawRect(-hpw/2+hpw*hpFrac, 96-pad+math.Rand(-4, 4)*diff, diff*hpw, hph+pad*2)
+					end
 				end
 
 				if shieldMax > 0 or shieldFrac > 0 then
