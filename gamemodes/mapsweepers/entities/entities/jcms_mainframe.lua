@@ -137,6 +137,7 @@ if SERVER then
 					crate:SetOwnerNickname("#jcms.mainframe")
 					crate:SetMaterial("models/jcms/".."jcorp".."_crate_ammo")
 					crate:SetColor(Color(255, 0, 0))
+					crate.jcms_signalName = "#jcms.restock"
 					spawnedEnt = crate
 				elseif classChoice == "jcms_restock_heal" then 
 					local crate, flare = jcms.spawnmenu_Airdrop(pos, "jcms_restock", 10, "#jcms.firstaid", Color(143, 67, 229))
@@ -146,6 +147,7 @@ if SERVER then
 					crate:SetOwnerNickname("#jcms.mainframe")
 					crate:SetMaterial("models/jcms/".."jcorp".."_crate_heal")
 					crate:SetColor(Color(96, 255, 124))
+					crate.jcms_signalName = "#jcms.firstaid"
 					spawnedEnt = crate
 				end
 
