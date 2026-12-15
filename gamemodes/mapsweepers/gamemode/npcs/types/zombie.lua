@@ -1380,6 +1380,8 @@ jcms.npc_types.zombie_barnacle = {
 			npc:Activate()
 			npc:TakeDamage(0) --Awesome!11!
 		end)
+
+		npc.jcms_signalName = "npc_barnacle"
 	end,
 
 	check = function() return false end --Stop us from spawning naturally

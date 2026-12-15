@@ -1252,6 +1252,7 @@ jcms.npc_types.antlion_grubbomb = {
 	postSpawn = function(npc)
 		--Technically unnecessary because anonymous already means we don't have director logic applied to us.
 		npc.jcms_ignoreStraggling = true
+		npc.jcms_signalName = "npc_antlion_grub"
 	end,
 	
 	takeDamage = function(npc, dmg)

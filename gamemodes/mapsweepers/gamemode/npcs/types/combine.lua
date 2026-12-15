@@ -561,6 +561,7 @@ jcms.npc_types.combine_breen = {
 	postSpawn = function(npc)
 		npc:SetMaxHealth(70)
 		npc:SetHealth( npc:GetMaxHealth() )
+		npc.jcms_signalName = "npc_breen"
 	end,
 	
 	think = function(npc)
@@ -634,6 +635,8 @@ jcms.npc_types.gman = {
 		if jcms.director then
 			jcms.director.gmanSpawned = true
 		end
+
+		npc.jcms_signalName = "npc_gman"
 	end,
 
 	takeDamage = function(npc, dmg)
