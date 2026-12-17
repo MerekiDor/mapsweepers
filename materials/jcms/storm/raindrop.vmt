@@ -1,0 +1,12 @@
+"UnlitGeneric"
+{
+    "$basetexture"    "jcms/storm/raindrop"
+    "$translucent" "1"
+	"$refractamount" "-0.2"
+    "$vertexalpha" "1"
+    "$vertexcolor" "1"
+    "$forcerefract" "1"
+    "$nofog" "1"
+    "$vertexcolormodulate" "1"
+    "$depthblend" "0"
+}

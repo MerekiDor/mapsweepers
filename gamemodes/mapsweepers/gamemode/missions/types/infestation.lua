@@ -41,9 +41,10 @@ jcms.missions.infestation = {
 		missionData.stormController:SetEnabled(false)
 		
 		missionData.nextStorm = CurTime() + 120
-
+		
 		missionData.storming = true
-		missionData.stormEnd = 0
+		missionData.stormStart = 0
+		missionData.stormEnd = CurTime()
 
 		jcms.mapgen_PlaceNaturals( jcms.mapgen_AdjustCountForMapSize(10) )
 		jcms.mapgen_PlaceEncounters()
@@ -153,8 +154,10 @@ jcms.missions.infestation = {
 	end,
 
 	think = function(d)
+		local ct = CurTime()
 		local md = d.missionData
-		if md.nextStorm < CurTime() then 
+
+		if md.nextStorm < ct then 
 			local filter = RecipientFilter()
 			filter:AddAllPlayers()
 
@@ -162,14 +165,30 @@ jcms.missions.infestation = {
 			EmitSound( "ambient/levels/labs/teleport_mechanism_windup3.wav", vector_origin, 0, CHAN_STATIC, 1, 140, 0, 100, 0, filter )
 
 			md.storming = true
-			md.stormEnd = CurTime() + (75 * md.stormMult)
+			md.stormStart = ct
+			md.stormEnd = ct + (75 * md.stormMult)
 			md.nextStorm = md.stormEnd + 180
 			
 			md.stormController:SetEnabled(true)
 		elseif md.storming then 
-			if md.stormEnd < CurTime() then 
+			if md.stormEnd < ct then 
 				md.storming = false
 				md.stormController:SetEnabled(false)
+			end
+		end
+
+		if IsValid(md.stormController) then
+			-- TODO network *once*
+			-- this controls the clouds that serve as warning time
+			-- they're at their peak during storm, then they gradually go away, wrap around 100% to 0% and reappear
+			if md.storming then
+				md.stormController:SetStormProgressMode(true)
+				md.stormController:SetStormProgressT1(md.stormStart)
+				md.stormController:SetStormProgressT2(md.stormEnd)
+			else
+				md.stormController:SetStormProgressMode(false)
+				md.stormController:SetStormProgressT1(md.stormEnd)
+				md.stormController:SetStormProgressT2(md.nextStorm)
 			end
 		end
 	end,

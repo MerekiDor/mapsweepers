@@ -24,6 +24,7 @@ GM.Author = "Octantis Addons"
 jcms = jcms or {}
 jcms.vectorOrigin = Vector(0, 0, 0)
 jcms.vectorUp = Vector(0, 0, 1)
+jcms.vectorDown = Vector(0, 0, -1)
 jcms.vectorOne = Vector(1, 1, 1)
 jcms.vectorInvalid = Vector(math.huge, math.huge, math.huge)
 

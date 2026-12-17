@@ -32,14 +32,37 @@ ENT.rainStage = 0
 
 function ENT:SetupDataTables()
 	self:NetworkVar("Bool", 0, "Enabled")
+	self:NetworkVar("Bool", 1, "StormProgressMode") -- true: raining, false: is not
+	self:NetworkVar("Float", 0, "StormProgressT1") -- timestamps for calculating power of the storm
+	self:NetworkVar("Float", 1, "StormProgressT2")
 end
 
-function ENT:IncrRain()
-	local incr = (self:GetEnabled() and 0.05)  or -0.1						--Fade us in and out.
-	incr = incr * ((CLIENT and FrameTime()) or 1)
+function ENT:CalcRainStage() 
+	-- This is identical to what IncrRain used to do, but synced between server and client and calculated
+	-- from time given values that we know. I assume the IncrRain solution was an ad hoc one and didn't have
+	-- any not-immediately-obvious behaviour. Therefore the new method should be functionally identical. -M
 
-	self.rainStage = math.Clamp(self.rainStage + incr, 0, 1)
+	local ct = CurTime()
+	local t1, t2 = self:GetStormProgressT1(), self:GetStormProgressT2()
+
+	if self:GetStormProgressMode() then
+		-- Currently storming - increase from 0 to 1 over X seconds (20 by default)
+		-- t1 is storm start, t2 is storm end
+		local rampUpTime = math.min( (t2-t1)/2, 20 )
+		return math.Clamp( math.TimeFraction( t1, t1 + rampUpTime, ct ), 0, 1 )
+	else
+		-- Storm's over - fade over X seconds (10 by default)
+		-- t1 is storm end, t2 is next storm
+		local fadeDownTime = math.min( (t2-t1)/2, 10 )
+		return math.Clamp( 1 - math.TimeFraction( t1, t1 + fadeDownTime, ct ), 0, 1 )
+	end
 end
+
+-- function ENT:IncrRain(delta)
+-- 	local incr = (self:GetEnabled() and 0.05 or -0.1) * delta --Fade us in and out.
+-- 	self.rainStage = math.Clamp(self.rainStage + incr, 0, 1)
+-- 	if SERVER then print("RainStage", self.rainStage) end
+-- end
 
 if SERVER then 
 	function ENT:Initialize()
@@ -56,9 +79,9 @@ if SERVER then
 	end
 
 	function ENT:Think()
-		self:IncrRain()
+		local rainStage = self:CalcRainStage()
 
-		if self.rainStage >= 0.99 then --TODO: Not hugely efficient
+		if rainStage >= 0.99 then --TODO: Not hugely efficient
 			self.fogController:SetKeyValue("farz", 2500)
 			jcms.rangeCap_SetSource(self, 2500)
 		else
@@ -66,8 +89,7 @@ if SERVER then
 			jcms.rangeCap_SetSource(self, nil)
 		end
 
-		if self.rainStage <= 0.5 then return end 
-
+		if rainStage <= 0.5 then return end 
 
 		for i, ply in ipairs(jcms.GetAliveSweepers()) do 
 			local plyPos = ply:GetPos()
@@ -82,7 +104,7 @@ if SERVER then
 				local damageinfo = DamageInfo()
 				damageinfo:SetAttacker(game.GetWorld())
 				damageinfo:SetInflictor(game.GetWorld())
-				damageinfo:SetDamage(3 * self.rainStage)
+				damageinfo:SetDamage(3 * rainStage)
 				damageinfo:SetDamageType( bit.bor(DMG_NERVEGAS) )
 				damageinfo:SetReportedPosition(plyPos)
 				damageinfo:SetDamagePosition(plyPos)
@@ -101,6 +123,8 @@ if SERVER then
 end
 
 if CLIENT then
+	ENT.mat_clouds = Material("jcms/storm/clouds") 
+
 	function ENT:Initialize()
 		-- // Audio {{{ 
 			self.sound_rain1 = CreateSound(LocalPlayer(), "ambient/water/water_flow_loop1.wav")
@@ -122,27 +146,76 @@ if CLIENT then
 		-- // }}}
 
 		self.indoorFade = 0
-		self.emitter = ParticleEmitter( EyePos(), false )
 
 		self.nextThunder = 0
 
 		hook.Add("RenderScene", tostring(self), function()
-			if self.rainStage <= 0 then return end 
+			local rainStage = self:CalcRainStage()
+			if rainStage <= 0 then return end 
 
 			local data = {}
 			data.fogCol = Color(125, 0, 0)
-			data.fogMaxDensity = 1 * self.rainStage
+			data.fogMaxDensity = rainStage
 			data.fogMode = MATERIAL_FOG_LINEAR
 			data.fogStart = 0
-			data.fogEnd = 1500
+			data.fogEnd = Lerp(rainStage, 3000, 1500)
 			
 			jcms.fogStack_push(data)
 		end)
+
+		hook.Add("PostDraw2DSkyBox", tostring(self), function()
+			self:RenderClouds()
+		end)
+	end
+
+	function ENT:CalcStormProgress()
+		local f1, f2 = 0.34, 0.75 -- active phase (0.34-0.75)
+		local t1, t2 = self:GetStormProgressT1(), self:GetStormProgressT2() -- timestamps
+		local ct = CurTime()
+		if self:GetStormProgressMode() then
+			return math.Remap(ct, t1, t2, f1, f2)
+		else
+			return math.Remap(ct, t1, t2, f2, f1+1)%1
+		end
+	end
+
+	function ENT:RenderClouds()
+		-- TODO optimize and cache stuff
+		local factor = self:CalcStormProgress()
+		if factor <= 0 or factor >= 1 then return end
+
+		local ct = CurTime()
+		local tension1 = math.sin(math.pi*factor)
+		local tension2 = math.ease.InQuart( math.sin(math.pi*factor) )
+		local selfTbl = self:GetTable()
+		
+		local cloudColor1 = Color(Lerp(tension2, 255, 220), 0, 0, tension1*255)
+		local cloudColor2 = Color(Lerp(tension1, 230, 200), 0, 0, tension2*tension1*255)
+		local cloudSize1 = Lerp(tension1, 300, 100)
+		local cloudSize2 = Lerp(tension2, 600, 200)
+		
+		local pos1 = EyePos()
+		pos1.z = pos1.z + 8
+		local pos2 = Vector(pos1)
+		pos2.z = pos2.z + 12
+		
+		local windDir = selfTbl.jcms_windDir
+		if not windDir then
+			windDir = Angle(0, util.SharedRandom(game.GetMap(), 0, 360, jcms.util_GetCurrentWinstreak()), 0):Forward()
+			selfTbl.jcms_windDir = windDir
+		end
+		
+		pos1:Add(windDir*Lerp(factor, -cloudSize1, cloudSize1)*0.8)
+		pos2:Add(windDir*Lerp(factor, -cloudSize2, cloudSize2)*0.5)
+
+		render.SetMaterial(self.mat_clouds)
+		render.DrawQuadEasy(pos2, jcms.vectorDown, cloudSize2, cloudSize2, cloudColor2, Lerp(factor, -32, 133))
+		render.DrawQuadEasy(pos1, jcms.vectorDown, cloudSize1, cloudSize1, cloudColor1, Lerp(factor, 0, 73))
 	end
 
 	function ENT:OnRemove()
-		self.emitter:Finish()
 		hook.Remove("RenderScene", tostring(self))
+		hook.Remove("PostDraw2DSkyBox", tostring(self))
 	end
 
 	function ENT:Think()
@@ -150,95 +223,69 @@ if CLIENT then
 		--SetNextClientThink causes think to *stop being called entirely* after a few calls, for some reason.
 		--And Think runs in the menu/when the game is paused, which causes rain effects to pile up, which is really bad.
 
-		if not IsValid(self.emitter) then 
-			self.emitter = ParticleEmitter( EyePos(), false )
-		end
-
-		self:IncrRain()
-		if self.rainStage <= 0 then return end 
-
+		local rainStage = self:CalcRainStage()
 		local locPly = LocalPlayer()
 		local eyePos = EyePos()
+		local ct = CurTime()
 
 		-- // Particle FX {{{
-			self.emitter:SetPos( eyePos )
-			local chance = math.sqrt(self.rainStage)
-			for i=1, math.ceil(self.rainStage * 5) do --Rain streaks.
-				if math.random() > chance then continue end 
-
-				local hDist = 750 / chance 
-				local offs = Vector(math.Rand(-hDist, hDist), math.Rand(-hDist, hDist), math.Rand(-150,150))
-				local point = eyePos + offs 
-				if not(bit.band(util.PointContents( point ), CONTENTS_SOLID ) == 0) then continue end
+			local rainFactor = math.Clamp(2 - 6.5*math.abs(self:CalcStormProgress()-0.5), 0, 1)
+			local maxRainCount = Lerp(math.Clamp(math.TimeFraction(20, 60, jcms.performanceEstimate), 0, 1), 50, 170)
+			
+			if (rainFactor > 0) and (not self.nextRainEffects or self.nextRainEffects < ct) then
+				self.nextRainEffects = ct + 0.1
+				local rainCount = math.Round( math.max(rainFactor*4, math.pow(rainFactor, 8)*170) )
+				
+				local point = locPly:GetAimVector()
+				point:Mul(400)
+				point:Add(eyePos)
 
 				local ed = EffectData()
 				ed:SetOrigin(point) 
+				ed:SetScale(rainCount)
 				util.Effect("jcms_rain", ed)
-			end
-			
-			for i=1, math.max(math.ceil(self.rainStage) * 15 - 5, 0) do --Cloud/Fog effect
-				local offs = Vector(math.Rand(-2000, 2000), math.Rand(-2000, 2000), math.Rand(-500,1500))
-				local dist = offs:Length()
-				if dist > 2500 then continue end
-
-				local point = eyePos + offs
-
-				if not(bit.band(util.PointContents( point ), CONTENTS_SOLID ) == 0) then continue end
-
-				local tr = util.TraceLine({
-					start = point,
-					endpos = point + Vector(0,0,32000),
-					mask = MASK_NPCSOLID_BRUSHONLY
-				})
-
-				if not tr.HitSky then return end
-
-				local part = self.emitter:Add( "particle/particle_noisesphere", point )
-
-				part:SetStartAlpha(200)
-				part:SetEndAlpha(0)
-				part:SetColor( 125 + math.random(0,10), 0, 0 )
-
-				part:SetStartSize(0)
-				part:SetEndSize(500 + dist/5)
-				part:SetDieTime( 4 )
-
-				part:SetRoll(360)
-				--part:SetVelocity( vel )
 			end
 		-- // }}}
 
-		--Indoor fade.
-		local tr = util.TraceLine({
-			start = eyePos,
-			endpos = eyePos + Vector(0,0,32000),
-			mask = MASK_NPCSOLID_BRUSHONLY
-		})
+		if rainStage <= 0 then
+			self.sound_rain1:ChangeVolume(0)
+			self.sound_rain2:ChangeVolume(0)
+			self.sound_rain3:ChangeVolume(0)
+			self.sound_wind:ChangeVolume(0)
+			self.sound_evil:ChangeVolume(0)
+		end
 
-		local incr = (not tr.HitSky and 1) or -2
-		self.indoorFade = math.Clamp(self.indoorFade + incr * FrameTime(), 0, 1)
+		-- // Indoor fade {{{
+			local tr = util.TraceLine({
+				start = eyePos,
+				endpos = eyePos + Vector(0,0,32000),
+				mask = MASK_NPCSOLID_BRUSHONLY
+			})
 
-		local rFac = self.rainStage
+			local incr = (not tr.HitSky and 1) or -2
+			self.indoorFade = math.Clamp(self.indoorFade + incr * FrameTime(), 0, 1)
+		-- // }}}
 
 		-- // Audio {{{
-			self.sound_rain1:ChangeVolume( rFac * 0.75 * (1 - self.indoorFade), 0 )
-			self.sound_rain2:ChangeVolume( (rFac/3) * (1 - self.indoorFade), 0 )
-			self.sound_rain3:ChangeVolume( rFac * self.indoorFade, 0 )
+			self.sound_rain1:ChangeVolume( rainStage * 0.75 * (1 - self.indoorFade), 0 )
+			self.sound_rain2:ChangeVolume( (rainStage/3) * (1 - self.indoorFade), 0 )
+			self.sound_rain3:ChangeVolume( rainStage * self.indoorFade, 0 )
 
 			--Windsound stops if we don't change its volume for a while. No idea why.
-			self.sound_wind:ChangeVolume( rFac * (1 - self.indoorFade/2) + math.Rand(-0.01,0), 0)
-			self.sound_evil:ChangeVolume( rFac, 0)
+			self.sound_wind:ChangeVolume( rainStage * (1 - self.indoorFade/2) + math.Rand(-0.01,0), 0)
+			self.sound_evil:ChangeVolume( rainStage, 0)
 		-- // }}}
 
 		-- // Red colormod {{{
-			local intensity = math.min(rFac * (1 - self.indoorFade*0.6), 1)
+			local intensity = math.min(rainStage * (1 - self.indoorFade*0.6), 1) * 0.666
 			jcms.colormod_Hold("toxicrain", Color(64, 0, 0), intensity, 1, 2)
 		-- // }}}
 
-		if self.nextThunder < CurTime() then 
-			locPly:EmitSound( "ambient/atmosphere/thunder" .. tostring(math.random(1,4)) .. ".wav" )
-			self.nextThunder = CurTime() + math.random(5, 8)
-			--ambient/atmosphere/thunder1.wav -- 1-4
-		end
+		-- // Thunder SFX {{{
+			if self.nextThunder < ct then 
+				locPly:EmitSound( "ambient/atmosphere/thunder" .. math.random(1,4) .. ".wav" )
+				self.nextThunder = ct + math.Rand(5, 8)
+			end
+		-- // }}}
 	end
 end
