@@ -23,6 +23,7 @@ EFFECT.MatBeam = Material "sprites/physbeama"
 EFFECT.MatGlow = Material "particle/Particle_Glow_04"
 EFFECT.MatLight = Material "particle/fire"
 EFFECT.MatColor = Material "models/wireframe"
+EFFECT.MatColorAlt = Material "effects/binary_noise_r_01"
 EFFECT.RenderGroup = RENDERGROUP_TRANSLUCENT
 
 function EFFECT:Init( data )
@@ -51,13 +52,19 @@ function EFFECT:Init( data )
 		self.isPortal = false
 		self.ent = data:GetEntity()
 		self.entpos = IsValid(self.ent) and self.ent:WorldSpaceCenter() or jcms.vectorOrigin
-		self.t = 0
-		
-		self.tout = 3
 		self.fadein = 1
 		self.fadeinSpeed = 2
+
+		self.t = 0
+		if data:GetFlags() == 3 then
+			self.tout = 1
+		else
+			self.tout = 3
+		end
+
 		self.reverse = data:GetFlags() == 2 or data:GetFlags() == 3
 		self.useCollisionBounds = data:GetFlags() == 3
+		self.isRagdollDespawning = data:GetFlags() == 3
 
 		if not self.entRenderOverride then
 			self.entRenderOverride = self.ent.RenderOverride
@@ -65,7 +72,9 @@ function EFFECT:Init( data )
 			self.ent.jcms_spawneffect = self
 		end
 		
-		self:EmitSound("ambient/fire/mtov_flame2.wav", 75, 160)
+		if not self.isRagdollDespawning then
+			self:EmitSound("ambient/fire/mtov_flame2.wav", 75, 160)
+		end
 	end
 	
 	local ourPos = (self.origin or self.entpos) + Vector(0,0,5)
@@ -133,6 +142,10 @@ function EFFECT:Think()
 
 		if selfTbl.emitter then
 			selfTbl.emitter:Finish()
+		end
+
+		if selfTbl.isRagdollDespawning and IsValid(selfTbl.ent) then
+			selfTbl.ent:Remove()
 		end
 
 		return false
@@ -251,17 +264,32 @@ function EFFECT:RenderEntity()
 	maxs:Add(mypos)
 
 	local eyeDist = jcms.EyePos_lowAccuracy:DistToSqr(mypos)
+	local time = effect.t
+	
+	local modelIn = 0
+	local wireIn = 0
+	if effect.isRagdollDespawning then
+		time = math.max(0, 1 - time)
+		modelIn = time
+		wireIn = time+0.1
+		if modelIn < 0.5 then
+			self:DestroyShadow()
+		end
+	else
+		if effect.reverse then
+			time = math.max(0, 2 - time)
+		end
 
-	local time = effect.reverse and math.max(0, 2-effect.t) or effect.t
-
-	local modelIn = time-1 < 1 and math.ease.InOutCubic(math.Clamp(time-1, 0, 1)) or time-1
-	local wireIn = time < 1 and math.ease.InOutCubic(math.Clamp(math.sqrt(time), 0, 1)) or time
+		modelIn = time-1 < 1 and math.ease.InOutCubic(math.Clamp(time-1, 0, 1)) or time-1
+		wireIn = time < 1 and math.ease.InOutCubic(math.Clamp(math.sqrt(time), 0, 1)) or time
+	end
+	
 	local vbound = LerpVector(modelIn, mins, maxs)
 	local vbound2 = LerpVector(wireIn, mins, maxs)
 	local old = render.EnableClipping(true)
 
 	if eyeDist < 3000^2 then
-		if time < 2 and eyeDist < 1500^2 then
+		if (time < 2 and eyeDist < 1500^2) and (not effect.isRagdollDespawning) then
 			local centered = Vector(mypos)
 			centered.z = (time>1 and vbound or vbound2).z
 
@@ -279,15 +307,24 @@ function EFFECT:RenderEntity()
 			-- Model
 			render.PushCustomClipPlane(dn, dn:Dot(vbound2))
 				render.PushCustomClipPlane(jcms.vectorUp, jcms.vectorUp:Dot(vbound))
-					render.MaterialOverride(effect.MatColor)
-						local mr,mg,mb = render.GetColorModulation()
-						local mod = Lerp(time-1,128,48)
-
-						local cr, cg, cb = effect.color:Unpack()
-						render.SetColorModulation(cr/mod, cg/mod, cb/mod)
-						self:DrawModel()
-						render.SetColorModulation(mr,mg,mb)
-					render.MaterialOverride()
+					local mr,mg,mb = render.GetColorModulation()
+					local cr, cg, cb = effect.color:Unpack()
+					if effect.isRagdollDespawning then
+						render.MaterialOverride(effect.MatColorAlt)
+							local f = 1 - time
+							local mod = math.max(0,-4*(f*f)+4*f)*0.00006
+							render.SetColorModulation(mod*cr*cr, mod*cg*cg, mod*cb*cb)
+							self:DrawModel()
+							render.SetColorModulation(mr, mg, mb)
+						render.MaterialOverride()
+					else
+						render.MaterialOverride(effect.MatColor)
+							local mod = Lerp(time-1, 128, 48)
+							render.SetColorModulation(cr/mod, cg/mod, cb/mod)
+							self:DrawModel()
+							render.SetColorModulation(mr, mg, mb)
+						render.MaterialOverride()
+					end
 				render.PopCustomClipPlane()
 			render.PopCustomClipPlane()
 		end

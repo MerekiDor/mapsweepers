@@ -634,24 +634,22 @@ end)
 	hook.Add( "CreateClientsideRagdoll", "jcms_ragdoll_fastclear", function(ent, ragdoll)
 		jcms.ragdollCount = jcms.ragdollCount + 1 --Tracking so we can clear faster if there are too many.
 
-		timer.Simple(50 - math.max(jcms.ragdollCount - 20, 0), function()
-			if not IsValid(ragdoll) or not(ragdoll:GetClass() == "class C_ClientRagdoll") then
-				jcms.ragdollCount = jcms.ragdollCount - 1
+		local despawnTime = math.max(1, 45 - math.max(jcms.ragdollCount - 20, 0))
+		if jcms.performanceEstimate <= 30 then
+			despawnTime = despawnTime/2
+		end
+
+		timer.Simple(despawnTime, function()
+			jcms.ragdollCount = jcms.ragdollCount - 1
+			if not ( IsValid(ragdoll) and ragdoll:GetClass():find("C_ClientRagdoll") ) then
 				return
 			end
 			
 			local ed = EffectData()
-			ed:SetColor(jcms.util_colorIntegerJCorp) --Would be nice to be faction-coloured, but client doesn't know what faction npcs are.
-			ed:SetFlags(3)
+			ed:SetColor(jcms.factions_GetColorInteger( jcms.util_GetMissionFaction() ))
+			ed:SetFlags(3) -- The effect with this flag also handles removing the ragdoll.
 			ed:SetEntity(ragdoll)
 			util.Effect("jcms_spawneffect", ed)
-
-			timer.Simple(2, function()
-				jcms.ragdollCount = jcms.ragdollCount - 1
-				if not IsValid(ragdoll) then return end 
-
-				ragdoll:Remove()
-			end)
 		end)
 	end)
 
