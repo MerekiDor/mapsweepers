@@ -44,7 +44,7 @@ jcms.missions.infestation = {
 		
 		missionData.storming = true
 		missionData.stormStart = 0
-		missionData.stormEnd = CurTime()
+		missionData.stormEnd = CurTime() - 60
 
 		jcms.mapgen_PlaceNaturals( jcms.mapgen_AdjustCountForMapSize(10) )
 		jcms.mapgen_PlaceEncounters()
