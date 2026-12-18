@@ -277,12 +277,14 @@ if CLIENT then
 		-- // }}}
 
 		-- // Red colormod {{{
-			local intensity = math.min(rainStage * (1 - self.indoorFade*0.6), 1) * 0.666
-			jcms.colormod_Hold("toxicrain", Color(64, 0, 0), intensity, 1, 2)
+			if rainStage > 0 then
+				local intensity = math.min(rainStage * (1 - self.indoorFade*0.6), 1) * 0.666
+				jcms.colormod_Hold("toxicrain", Color(64, 0, 0), intensity, 1, 2)
+			end
 		-- // }}}
 
 		-- // Thunder SFX {{{
-			if self.nextThunder < ct then 
+			if (self.nextThunder < ct) and (rainStage > 0) then 
 				locPly:EmitSound( "ambient/atmosphere/thunder" .. math.random(1,4) .. ".wav" )
 				self.nextThunder = ct + math.Rand(5, 8)
 			end
