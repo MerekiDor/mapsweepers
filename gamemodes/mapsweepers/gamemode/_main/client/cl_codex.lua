@@ -277,6 +277,12 @@
 		end
 	end
 
+	jcms.codex_dataPadReadUIDs = jcms.codex_dataPadReadUIDs or {}
+	function jcms.codex_DataPadInteraction(dataPadUID)
+		jcms.codex_UnlockRandomLog()
+		jcms.codex_dataPadReadUIDs[ dataPadUID ] = true -- clientside so that people can track which datapads *they* have interacted with
+	end
+
 	do --Save Found Logs
 		local codexLogs = "mapsweepers/client/codexLogs.txt"
 		hook.Add("InitPostEntity", "jcms_restoreFoundLogs", function()

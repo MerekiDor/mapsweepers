@@ -30,6 +30,7 @@ ENT.RenderGroup = RENDERGROUP_TRANSLUCENT
 
 function ENT:SetupDataTables()
 	self:NetworkVar("Bool", 0, "PickedOnce")
+	self:NetworkVar("Int", 0, "DataPadUID")
 end
 
 function ENT:Initialize()
@@ -52,6 +53,14 @@ function ENT:Initialize()
 		self.lightglow:Spawn()
 
 		self.receivedSteamID64s = {}
+
+		if jcms.codex_dataPadLastUID then
+			jcms.codex_dataPadLastUID = jcms.codex_dataPadLastUID + 1
+		else
+			jcms.codex_dataPadLastUID = 0
+		end
+
+		self:SetDataPadUID(jcms.codex_dataPadLastUID)
 	end
 end
 
@@ -82,7 +91,7 @@ if SERVER then
 			local sid64 = activator:SteamID64()
 			if not self.receivedSteamID64s[ sid64 ] then
 				self.receivedSteamID64s[ sid64 ] = true
-				activator:SendLua("jcms.codex_UnlockRandomLog()")
+				activator:SendLua("jcms.codex_DataPadInteraction(" .. self:GetDataPadUID() .. ")")
 			end
 		end
 	end
@@ -104,4 +113,10 @@ end
 
 if CLIENT then
 	ENT.jcms_infoStrictAngles = true
+
+	function ENT:Think()
+		if jcms.codex_dataPadReadUIDs[ self:GetDataPadUID() ] then
+			self:SetSubMaterial(1, "effects/tvscreen_noise003a")
+		end
+	end
 end

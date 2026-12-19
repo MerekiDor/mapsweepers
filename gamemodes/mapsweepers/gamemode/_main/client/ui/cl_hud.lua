@@ -2645,13 +2645,24 @@
 		end,
 
 		["jcms_datapad"] = function(ent, blend)
-			local str = "#jcms.datapad"
+			local wasRead = jcms.codex_dataPadReadUIDs[ ent:GetDataPadUID() ]
+			local str1 = "#jcms.datapad"
+			local str2 = "#jcms.datapad_read1"
+			local str3 = "#jcms.datapad_read2"
 			surface.SetAlphaMultiplier(blend)
-				draw.SimpleText(str, "jcms_hud_small", 0, 100, jcms.color_dark, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+				draw.SimpleText(str1, "jcms_hud_small", 0, 100, jcms.color_dark, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+				if wasRead then
+					draw.SimpleText(str2, "jcms_hud_small", 0, 148, jcms.color_dark, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+					draw.SimpleText(str3, "jcms_medium", 0, 148+32, jcms.color_dark, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+				end
 
 				render.OverrideBlend(true, BLEND_SRC_ALPHA, BLEND_ONE, BLENDFUNC_ADD)
 					local off = 3
-					draw.SimpleText(str, "jcms_hud_small", 0, 100+off, jcms.color_bright, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+					draw.SimpleText(str1, "jcms_hud_small", 0, 100+off, wasRead and jcms.color_pulsing or jcms.color_bright, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+					if wasRead then
+						draw.SimpleText(str2, "jcms_hud_small", 0, 148+off, jcms.color_bright_alt, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+						draw.SimpleText(str3, "jcms_medium", 0, 148+32+off/2, jcms.color_bright_alt, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+					end
 				render.OverrideBlend(false)
 			surface.SetAlphaMultiplier(1)
 		end,
