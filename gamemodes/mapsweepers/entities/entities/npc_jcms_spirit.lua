@@ -136,9 +136,27 @@ if SERVER then
 			self:SetVelocity(v)
 		else
 			local v = self:GetMoveVelocity()
-			v.z = v.z + 2
+			v.z = v.z + 10
 			v:Mul(2.5)
 			self:SetVelocity(v)
+			self:SetGroundEntity(NULL)
+
+			local attacker = dmg:GetAttacker()
+			local normal
+			if IsValid(attacker) and attacker.GetAimVector then
+				normal = attacker:GetAimVector()
+			else
+				normal = VectorRand()
+				normal:Normalize()
+			end
+
+			local ed = EffectData()
+			ed:SetMagnitude(0.5)
+			ed:SetOrigin(dmg:GetDamagePosition())
+			ed:SetRadius(math.sqrt(dmg:GetDamage()) + 8)
+			ed:SetNormal(normal)
+			ed:SetFlags(2)
+			util.Effect("jcms_blast", ed)
 		end
 
 		return math.max(dmg:GetDamage(), 0)
