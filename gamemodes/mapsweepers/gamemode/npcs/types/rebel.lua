@@ -212,7 +212,7 @@
 		if npcTbl.jcms_nextIdleLine then
 			if (not IsValid(enemy) or not npc:Visible(enemy)) and (cTime > npcTbl.jcms_nextIdleLine) then 
 				--Idle voice lines every once in awhile
-				npc:EmitSound("jcms_rebel_idle_m") --TODO: Male/female
+				npc:EmitSound("jcms_rebel_idle_" .. (npcTbl.jcms_rebelVoiceAffix or "m"))
 				
 				--Set the entire squad to not play idle sounds for a while.
 				local delay = math.random(10, 25)
@@ -590,36 +590,113 @@
 	-- // }}}
 
 	-- // Rebel {{{
+		local rebelLines_idle = {
+			"answer02.wav",
+			"answer05.wav",
+			"answer08.wav",
+			"answer09.wav",
+			"answer10.wav",
+			"answer11.wav",
+			"answer13.wav",
+			"answer15.wav",
+			"answer16.wav",
+			"answer17.wav",
+			"answer18.wav",
+			"answer19.wav",
+			"answer22.wav",
+			"answer23.wav",
+			"answer24.wav",
+			"answer25.wav",
+			"answer26.wav",
+			"answer27.wav",
+			"answer28.wav",
+			"answer29.wav",
+			"answer30.wav",
+			"answer34.wav",
+			"answer35.wav",
+			"answer36.wav",
+			"answer37.wav",
+			"answer38.wav",
+			"answer40.wav",
+			"doingsomething.wav",
+			"getgoingsoon.wav",
+			"gordead_ans01.wav",
+			"gordead_ans13.wav",
+			"gordead_ans15.wav",
+			"gordead_ans19.wav",
+			"gordead_ques10.wav",
+			"hi01.wav",
+			"hi02.wav",
+			"holddownspot01.wav",
+			"holddownspot02.wav",
+			"imstickinghere01.wav",
+			"okimready01.wav",
+			"question01.wav",
+			"question02.wav",
+			"question03.wav",
+			"question04.wav",
+			"question05.wav",
+			"question06.wav",
+			"question07.wav",
+			"question09.wav",
+			"question11.wav",
+			"question12.wav",
+			"question14.wav",
+			"question19.wav",
+			"question22.wav",
+			"question26.wav",
+			"question27.wav",
+			"question28.wav",
+			"question31.wav",
+			"squad_follow02.wav"
+		}
+
+		local rebelLines_spot = {
+			"getdown02.wav",
+			"gotone01.wav",
+			"headsup01.wav",
+			"headsup02.wav",
+			"help01.wav",
+			"incoming02.wav",
+			"overhere01.wav",
+			"overthere01.wav",
+			"overthere02.wav"
+		}
+	
+		local function prefixedList(prefix, oldList, extras)
+			local newList = {}
+			for i, v in ipairs(oldList) do
+				newList[i] = prefix .. v
+			end
+
+			if type(extras) == "table" then
+				table.Add(newList, extras)
+			end
+
+			return newList
+		end
+
 		sound.Add({
 			name = "jcms_rebel_idle_m",
 			channel = CHAN_VOICE,
 			volume = 1,
 			level = 90,
 			pitch = 100,
-			sound = {
-				"vo/npc/male01/answer15.wav",
-				"vo/npc/male01/answer18.wav",
-				"vo/npc/male01/answer19.wav",
-				"vo/npc/male01/answer29.wav",
-				"vo/npc/male01/answer30.wav",
-				"vo/npc/male01/getgoingsoon.wav",
-				"vo/npc/male01/gordead_ans13.wav",
-				"vo/npc/male01/gordead_ans15.wav",
-				"vo/npc/male01/hi01.wav",
-				"vo/npc/male01/holddownspot01.wav",
-				"vo/npc/male01/holddownspot02.wav",
-				"vo/npc/male01/imstickinghere01.wav",
-				"vo/npc/male01/okimready01.wav",
-				"vo/npc/male01/question02.wav",
-				"vo/npc/male01/question03.wav",
-				"vo/npc/male01/question04.wav",
-				"vo/npc/male01/question05.wav",
-				"vo/npc/male01/question06.wav",
-				"vo/npc/male01/question07.wav"
-			}
+			sound = prefixedList("vo/npc/male01/", rebelLines_idle, {
+				"vo/canals/boxcar_becareful_b.wav", -- "We really can't afford to get noticed"
+				"vo/canals/gunboat_herelook.wav", -- "Here, take a look at this"
+				"vo/canals/matt_flood_b.wav" -- "You better get going before they sweep through here"
+			})
 		})
 
-		--TODO: Female version of above (and maybe more lines, I just copy pasted the rebel heli ones)
+		sound.Add({
+			name = "jcms_rebel_idle_f",
+			channel = CHAN_VOICE,
+			volume = 1,
+			level = 90,
+			pitch = 100,
+			sound = prefixedList("vo/npc/female01/", rebelLines_idle)
+		})
 
 		sound.Add({
 			name = "jcms_rebel_spot_m",
@@ -627,32 +704,14 @@
 			volume = 1,
 			level = 90,
 			pitch = 100,
-			sound = {
+			sound = prefixedList("vo/npc/male01/", rebelLines_spot, {
 				"vo/canals/male01/stn6_incoming.wav",
 				"vo/coast/barn/male01/getoffroad01.wav",
-
 				"vo/coast/bugbait/sandy_help.wav",
 				"vo/coast/bugbait/sandy_youthere.wav",
-
-				--"vo/npc/male01/behindyou01.wav",
-				--"vo/npc/male01/behindyou02.wav",
-
-				"vo/npc/male01/getdown02.wav",
-				--"vo/npc/male01/goodgod.wav",
-				"vo/npc/male01/gotone01.wav",
-				"vo/npc/male01/headsup01.wav",
-				"vo/npc/male01/headsup02.wav",
-				"vo/npc/male01/help01.wav2",
-
-				--"vo/npc/male01/hi01.wav", --Funny, but way too quiet
-				--"vo/npc/male01/hi02.wav",
-
-				"vo/npc/male01/incoming02.wav",
-				--"vo/npc/male01/ohno.wav", --Quiet
-				"vo/npc/male01/overhere01.wav",
-				"vo/npc/male01/overthere01.wav",
-				"vo/npc/male01/overthere02.wav",
-			}
+				"vo/canals/shanty_hey.wav",
+				"vo/canals/matt_toolate.wav"
+			})
 		})
 
 		sound.Add({
@@ -661,28 +720,10 @@
 			volume = 1,
 			level = 90,
 			pitch = 100,
-			sound = {
+			sound = prefixedList("vo/npc/female01/", rebelLines_spot, {
 				"vo/canals/female01/stn6_incoming.wav",
-				"vo/coast/barn/female01/getoffroad01.wav",
-
-				--"vo/npc/female01/behindyou01.wav",
-				--"vo/npc/female01/behindyou02.wav",
-
-				"vo/npc/female01/getdown02.wav",
-				--"vo/npc/female01/goodgod.wav",
-				"vo/npc/female01/gordead_ans17.wav",
-				"vo/npc/female01/headsup01.wav",
-				"vo/npc/female01/headsup02.wav",
-				"vo/npc/female01/help01.wav",
-				"vo/npc/female01/heretheycome01.wav",
-				"vo/npc/female01/incoming02.wav",
-				--"vo/npc/female01/lookoutfm01.wav",
-				--"vo/npc/female01/lookoutfm02.wav",
-				--"vo/npc/female01/ohno.wav",
-				"vo/npc/female01/overhere01.wav",
-				"vo/npc/female01/overthere01.wav",
-				"vo/npc/female01/overthere02.wav",
-			}
+				"vo/coast/barn/female01/getoffroad01.wav"
+			})
 		})
 
 	-- // }}}
@@ -757,7 +798,7 @@ jcms.npc_types.rebel_fighter = {
 		
 		npc:CapabilitiesRemove( CAP_ANIMATEDFACE )
 
-		npc.jcms_nextIdleLine = CurTime() + math.random(15, 25)
+		npc.jcms_nextIdleLine = CurTime() + 1--math.random(15, 25) -- TESTING
 		npc.jcms_rebelVoiceAffix = string.find(npc:GetModel(), "female") and "f" or "m"
 
 		npc.jcms_flinchAccum = 0

@@ -1601,13 +1601,7 @@
 						npcTbl.jcms_npcIsStraggler = confirmedStraggler
 						
 						if jcms.npc_idleSchedules[npc:GetCurrentSchedule()] then
-							local count = npc:GetKnownEnemyCount()
-
-							if count > 0 then
-								npc:SetSchedule(math.random() < 0.8 and SCHED_IDLE_WANDER or SCHED_PATROL_WALK)
-							else
-								npc:SetSchedule(math.random() < 0.8 and SCHED_PATROL_RUN or SCHED_COMBAT_PATROL)
-							end
+							npc:SetSchedule(npc:GetKnownEnemyCount() > 0 and SCHED_PATROL_RUN or SCHED_COMBAT_PATROL)
 						end
 						
 						if npcTbl.jcms_Think then
