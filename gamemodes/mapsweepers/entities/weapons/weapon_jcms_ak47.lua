@@ -157,9 +157,16 @@ end
         return 0.8, 1.2
     end
 
+    local proficiencyTable = { -- Copied from weapon_ar2.cpp
+        [ WEAPON_PROFICIENCY_POOR ] = 7,
+        [ WEAPON_PROFICIENCY_AVERAGE ] = 5,
+        [ WEAPON_PROFICIENCY_GOOD ] = 3,
+        [ WEAPON_PROFICIENCY_VERY_GOOD ] = 5/3,
+        [ WEAPON_PROFICIENCY_PERFECT ] = 1
+    }
+
     function SWEP:GetNPCBulletSpread(prof)
-        local goodFactor = math.Remap(prof, WEAPON_PROFICIENCY_POOR, WEAPON_PROFICIENCY_PERFECT, 0, 1)^2
-        return math.Rand(Lerp(goodFactor, 1.3, 0), Lerp(goodFactor, 11.8, 1.4))
+        return proficiencyTable[ prof ] or 5
     end
 
     function SWEP:CanBePickedUpByNPCs()

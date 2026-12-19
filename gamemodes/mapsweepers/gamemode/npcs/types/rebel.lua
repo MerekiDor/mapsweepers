@@ -758,8 +758,10 @@ jcms.npc_types.rebel_fighter = {
 
 		npc.jcms_rebel_carrierVariant = math.random() < 0.125
 		if not npc.jcms_rebel_carrierVariant then --Medic model
-			npc:SetKeyValue("spawnflags", bit.bor(npc:GetKeyValues().spawnflags, 131072))
+			npc:SetKeyValue("spawnflags", bit.bor(npc:GetKeyValues().spawnflags, SF_CITIZEN_MEDIC))
 		end
+
+		npc:CapabilitiesAdd(CAP_MOVE_SHOOT)
 	end,
 	
 	postSpawn = function(npc)
@@ -782,17 +784,19 @@ jcms.npc_types.rebel_fighter = {
 					return
 				end
 				
-				-- HEAL SCHED 166
-				npc:SetCondition(npc:ConditionID( "COND_CIT_PLAYERHEALREQUEST" )) --77
+				if npc:HasCondition(COND.PLAYER_PUSHING) then -- Not having this condition keeps interrupting whatever the NPC was trying to.
+					npc:SetCondition(npc:ConditionID("COND_CIT_PLAYERHEALREQUEST")) --77
+				end
 			end)
 		end
 
 		local wep = npc:GetActiveWeapon()
 		if IsValid(wep) then
-			if wep:GetClass() == "weapon_smg" then
+			if wep:GetClass() == "weapon_smg1" then
 				wep:SetSaveValue("m_fMaxRange1", 1000) --TODO: This is a bit low? Might want to mess with it.
 			else
-				npc:SetCurrentWeaponProficiency(WEAPON_PROFICIENCY_PERFECT) --AK47 rebels are scarier, just like AR2 combine
+				-- Leaving them at "very good" so that they match combine DPS now that I copied the values from AR2 .cpp file.
+				--npc:SetCurrentWeaponProficiency(WEAPON_PROFICIENCY_PERFECT) --AK47 rebels are scarier, just like AR2 combine
 			end
 		end
 		
@@ -1043,7 +1047,6 @@ jcms.npc_types.rebel_breacher = {
 			npc:SetSaveValue("m_vecLastPosition", enemy:WorldSpaceCenter())
 			npc:SetSchedule(SCHED_FORCED_GO_RUN)
 		end
-		
 
 		local breachRange = 150
 
