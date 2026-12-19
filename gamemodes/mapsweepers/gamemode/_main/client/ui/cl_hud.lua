@@ -1237,7 +1237,7 @@
 			local recycleAnim = jcms.hud_recycleAnim
 			
 			render.OverrideBlend( true, BLEND_SRC_ALPHA, BLEND_ONE, BLENDFUNC_ADD )
-				local crosshairGap = jcms.hud_GetCrosshairGap(me, wep) + jcms.cachedValues.crosshair_gap*2
+				local crosshairGap = jcms.hud_GetCrosshairGap(me, wep) / jcms.cachedValues.hudScale + jcms.cachedValues.crosshair_gap*2
 				local off, wide, long = crosshairGap + 32*(1-blend), math.max(1, jcms.cachedValues.crosshair_width)*2*blend, math.max(1, jcms.cachedValues.crosshair_length)*2
 				local down = (1-blend_sb) * 128
 				local R,G,B = (ammofrac <= 0.33 and jcms.color_alert or jcms.color_bright):Unpack()
@@ -2843,7 +2843,7 @@
 -- // Regular HUD {{{
 
 	function jcms.hud_RegularDraw()
-		if jcms.disableHUD then return end
+		if jcms.disableHUD or jcms.cachedValues.hudScale <= 0 then return end
 		local locPly = jcms.locPly
 
 		render.ClearDepth()
