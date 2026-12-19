@@ -423,7 +423,8 @@ end
 	end
 
 	function jcms.spawnmenu_Draw()
-		local blend = jcms.hud_spawnmenuAnim or 0
+		local easeFunc = jcms.spawnmenu_isOpen and math.ease.OutBack or math.ease.InQuint
+		local blend = easeFunc( jcms.hud_spawnmenuAnim or 0 )
 		if blend <= 0.03 then return end
 
 		surface.SetAlphaMultiplier(blend^2)

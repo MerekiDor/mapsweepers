@@ -285,7 +285,8 @@
 			jcms.hud_targetAnim = (jcms.hud_targetAnim * 8 + (not IsValid(me:GetNWEntity("jcms_vehicle")) and jcms.hud_target ~= nil and 1.5 or 0)) / 9
 		end
 
-		jcms.hud_spawnmenuAnim = (jcms.hud_spawnmenuAnim * 6 + (jcms.spawnmenu_isOpen and 1 or 0)) / 7
+		--jcms.hud_spawnmenuAnim = (jcms.hud_spawnmenuAnim * 6 + (jcms.spawnmenu_isOpen and 1 or 0)) / 7
+		jcms.hud_spawnmenuAnim = math.Approach(jcms.hud_spawnmenuAnim, jcms.spawnmenu_isOpen and 1 or 0, dt*4)
 
 		if jcms.spawnmenu_scrolled then
 			jcms.hud_spawnmenuAnimScrollTip = math.max(0, jcms.hud_spawnmenuAnimScrollTip - dt * 4)
@@ -2885,7 +2886,7 @@
 			end
 		end
 		
-		if jcms.hud_spawnmenuAnim <= 0.05 then
+		if not jcms.spawnmenu_isOpen then
 			jcms.draw_AllyID()
 			
 			cam.Start2D()
@@ -2963,7 +2964,7 @@
 		cam.End3D2D()
 
 		jcms.setup3d2dCentral("center")
-			if jcms.hud_spawnmenuAnim < 0.05 then
+			if jcms.hud_spawnmenuAnim < 0.5 then
 				if not IsValid(vehicle) then
 					jcms.draw_Crosshair()
 				end

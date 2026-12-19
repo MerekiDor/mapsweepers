@@ -1142,9 +1142,9 @@ end)
 		end
 
 		if IsValid(me) and me:GetObserverMode() == OBS_MODE_NONE and deathmod then
-			local W = 15
 			local maxArmour = me:GetMaxArmor()
-			jcms.colormod_death = (jcms.colormod_death*W + 1-math.Clamp( math.max(me:Health()/me:GetMaxHealth(), maxArmour>0 and ((me:Armor()/maxArmour)^2)/2 or 0), 0, 1))/(W+1)
+			local target = 1 - math.Clamp( math.max(me:Health()/me:GetMaxHealth(), maxArmour>0 and ((me:Armor()/maxArmour)^2)/2 or 0), 0, 1)
+			jcms.colormod_death = math.Approach(jcms.colormod_death, target, FrameTime())
 			jcms.colormod[ "$pp_colour_colour" ] = Lerp(jcms.colormod_death^3, 1, math.sin( cTime*2 )*0.05)
 		else
 			jcms.colormod_death = 0
