@@ -270,6 +270,54 @@ jcms.npc_types.antlion_worker = {
 		if npc:GetCurrentSchedule() == SCHED_COMBAT_FACE then
 			npc:SetSchedule(SCHED_CHASE_ENEMY)
 		end
+	end,
+
+	damageEffect = function(npc, target, dmg)
+		-- Each acid pellet triggers 2 damage events (one acid and one physical) which means
+		-- the player receives damage up to like 8 times. On high wisntreak this is almost
+		-- instant death even with shields on. This makes damage accumulate into a single event
+		-- and apply it once, so that shield gating and other high damage forgiveness stuff works.
+
+		local inflictor = dmg:GetInflictor()
+		if IsValid(inflictor) and inflictor:GetClass() == "grenade_spit" and IsValid(target) and target:IsPlayer() then
+			local oldReportedPosition = dmg:GetReportedPosition()
+			
+			local amount = dmg:GetDamage()
+			dmg:ScaleDamage(0)
+
+			target.jcms_spitDamageAccum = (target.jcms_spitDamageAccum or 0) + amount
+			target.jcms_spitHadShields = target.jcms_spitHadShields or target:Armor() > 0
+
+			local timerName = "jcms_DelayedSpitDamage " .. tostring(target)
+			timer.Create(timerName, 0.07, 1, function()
+				if not IsValid(target) then return end
+				local accum = target.jcms_spitDamageAccum
+				if type(accum) == "number" and accum > 0 then
+					local newDmg = DamageInfo()
+
+					if IsValid(npc) then
+						newDmg:SetInflictor(npc) -- spit doesn't exist by now, hopefully that doesn't mess anything up
+						newDmg:SetAttacker(npc)
+					end
+
+					if target.jcms_spitHadShields and target:Armor() <= 0 then
+						-- If we initially took damage with shields and lost it to other sources, 
+						-- let's not apply the whole damage (quasi shield gating pretty much)
+						accum = accum / 4
+					end
+
+					newDmg:SetDamage(accum)
+					newDmg:SetReportedPosition(oldReportedPosition)
+					newDmg:SetDamagePosition(target:WorldSpaceCenter())
+					newDmg:SetDamageForce(jcms.vectorOrigin)
+					newDmg:SetDamageType(DMG_DIRECT) -- Damage modifiers have already been calculated before now so just apply the whole thing
+					target:TakeDamageInfo(newDmg)
+				end
+
+				target.jcms_spitDamageAccum = nil
+				target.jcms_spitHadShields = nil
+			end)
+		end
 	end
 }
 
