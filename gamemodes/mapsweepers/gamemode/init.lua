@@ -1444,29 +1444,7 @@ AddCSLuaFile "_main/sh_deprecatedcode.lua"
 					spawnPos = spawnpoints[ #spawnpoints ]
 					spawnpoints[ #spawnpoints ] = nil
 				else
-					local zone = jcms.mapdata.zoneList[jcms.mapdata.largestZone]
-
-					local areaWeightsDropPod = {}
-					local areaWeightsTeleportIn = {}
-
-					for i, area in ipairs(zone) do
-						if area:IsUnderwater() then continue end
-						if area:IsDamaging() then continue end
-						local sx, sy = area:GetSizeX(), area:GetSizeY()
-						if sx < 100 or sy < 100 then continue end
-
-						local randomSpot = jcms.mapgen_AreaPointAwayFromEdges(area, 50)
-						local skyPos, isSkyClear = jcms.util_GetSky(randomSpot)
-
-						if isSkyClear then
-							areaWeightsDropPod[randomSpot] = math.sqrt(sx * sy)
-						else
-							areaWeightsTeleportIn[randomSpot] = sx * sy
-						end
-					end
-					
-					local chosenLocation = jcms.util_ChooseByWeight(areaWeightsDropPod) or jcms.util_ChooseByWeight(areaWeightsTeleportIn)
-					spawnPos = chosenLocation or spawnPos
+					spawnPos = jcms.director_GetAdHocSpawnPosition(ply) or spawnPos
 				end
 			end
 		end

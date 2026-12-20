@@ -139,12 +139,12 @@
 			return locs
 		end
 
-		function jcms.director_ChooseSpawnpointLocations_PVE()
+		function jcms.director_ChooseSpawnpointLocations_PVE(countOverride)
 			if not jcms.mapdata then return end -- No point in any of this, then. Use the default algorithm.
 			local locs = {}
 
 			-- Distributing people into squads of 2-4 {{{
-				local remainingCount = player.GetCount()
+				local remainingCount = countOverride or player.GetCount()
 				local squadCounts = {}
 
 				local squadSizePatterns = {
@@ -281,6 +281,64 @@
 			hook.Run("MapSweepersPlaceSpawnpoints", jcms.director.sweeperSpawnpoints)
 		end
 
+		function jcms.director_GetAdHocSpawnPosition(ply) -- For the new people coming in
+			local otherPlyOrigins = {}
+			for i, otherPly in ipairs( jcms.GetAliveSweepers() ) do
+				if otherPly == ply then continue end
+				if ply and not jcms.team_pvpSameTeam(ply, otherPly) then continue end
+				table.insert(otherPlyOrigins, otherPly:GetPos())
+			end
+
+			table.Shuffle(otherPlyOrigins)
+			if #otherPlyOrigins > 0 then
+				local positions = {}
+				local safeDist2 = 300^2 -- minimum distance for the droppods so that we don't kill whoever we land on
+
+				for i, origin in ipairs(otherPlyOrigins) do
+					local nodeIds = jcms.pathfinder.ain_nodeSplat(origin, 800, HULL_HUMAN, CAP_MOVE_GROUND)
+					if type(nodeIds) == "table" then
+						for j, nodeId in ipairs(nodeIds) do
+							local nodePos = ainReader.nodePositions[nodeId]
+							if nodePos then table.insert(positions, nodePos + jcms.vectorUp) end
+						end
+					end
+				end
+				
+				local dropPodPositions = {}
+				local teleportInPositions = {}
+
+				for i, pos in ipairs(positions) do
+					local hasSkyAtAll, isUnderSky = jcms.util_GetSky(pos)
+					
+					local canDropPod = true
+					if isUnderSky then
+						for j, origin in ipairs(otherPlyOrigins) do
+							if origin:DistToSqr(pos) < safeDist2 then
+								canDropPod = false
+								break
+							end
+						end
+					else
+						canDropPod = false
+					end
+
+					if canDropPod then
+						table.insert(dropPodPositions, pos)
+					else
+						table.insert(teleportInPositions, pos)
+					end
+				end
+
+				if #dropPodPositions > 0 then
+					return dropPodPositions[ math.random(1, #dropPodPositions) ]
+				elseif #teleportInPositions > 0 then
+					return teleportInPositions[ math.random(1, #teleportInPositions) ]
+				end
+			end
+
+			local fallbackPositions = jcms.director_ChooseSpawnpointLocations_PVE(1)
+			return fallbackPositions and fallbackPositions[1]
+		end
 	-- }}}
 
 	-- Big Swarm Phrases {{{

@@ -211,7 +211,7 @@ if SERVER then
 			util.Effect("ThumperDust", ed)
 			util.Decal("Scorch", self:GetPos(), data.HitPos + data.HitNormal*32, { self, self._pod })
 			if IsValid(self.boardingPlayer) then
-				util.BlastDamage(self.boardingPlayer, self.boardingPlayer, data.HitPos, 128, 40)
+				util.BlastDamage(self.boardingPlayer, self.boardingPlayer, data.HitPos, 128, 25)
 			end
 
 			timer.Simple(0, function()
