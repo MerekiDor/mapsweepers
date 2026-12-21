@@ -24,6 +24,7 @@ include "_main/sh_debugtools.lua"
 include "_main/sh_bspReader.lua" --Not sure if we even need this data on client. Will include data read-ins if/when necessary. - J
 
 include "shared.lua"
+include "_main/sh_weapons.lua"
 include "_main/sh_net.lua"
 include "_main/client/ui/cl_hud.lua"
 include "_main/client/ui/cl_hud_npc.lua"
@@ -1246,30 +1247,6 @@ end)
 	hook.Add("PostRender", "jcms_postFog", function()
 		jcms.fogStack = {} --Clear the table. Anyone using us will have to push again next time.
 	end)
--- // }}}
-
--- // Weapons {{{
-
-	jcms.weapon_prices = jcms.weapon_prices or {}
-	jcms.weapon_loadout = jcms.weapon_loadout or {}
-	jcms.weapon_favourites = jcms.weapon_favourites or {}
-
-	concommand.Add("jcms_switchtostunstick", function(ply, cmd, args)
-		local stunstickClass = "weapon_stunstick"
-
-		local classData = jcms.class_GetData(ply)
-		if classData and type(classData.stunstickOverride) == "string" then
-			stunstickClass = classData.stunstickOverride
-		end
-
-		for i, wep in ipairs( ply:GetWeapons() ) do
-			if IsValid(wep) and (wep:GetClass() == stunstickClass) then
-				input.SelectWeapon(wep)
-				break
-			end
-		end
-	end)
-
 -- // }}}
 
 -- // Skybox {{{
