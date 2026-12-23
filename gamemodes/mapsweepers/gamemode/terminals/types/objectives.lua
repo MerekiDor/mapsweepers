@@ -106,8 +106,14 @@ if SERVER then
 	terms.payload_controls = {
 		command = function(ent, cmd, data, ply)
 			if cmd == 0 then
-				jcms.terminal_ToUnlock(ent)
-				return true
+				-- Shitty workaround. Sometimes cmd=0 could be fired even after a hack was already passed.
+				if ent:GetNWBool("jcms_terminal_locked") then
+					jcms.terminal_ToUnlock(ent)
+					return true
+				else
+					local worked, newdata = ent.jcms_terminal_Callback(ent, cmd, data, ply)
+					return worked, newdata
+				end
 			elseif cmd == 1 then
 
 				if ent:GetNWBool("jcms_terminal_locked") then
