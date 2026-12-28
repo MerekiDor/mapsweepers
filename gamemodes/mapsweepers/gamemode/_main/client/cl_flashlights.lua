@@ -81,7 +81,7 @@ hook.Add("Think", "jcms_Flashlights", function(ply)
 					ep:Add(v2)
 				else
 					local attachmentId = ply:LookupAttachment("eyes")
-					if attachmentId then
+					if attachmentId > 0 then
 						flashlight:SetNearZ(9)
 						local attachment = ply:GetAttachment(attachmentId)
 						ep = attachment.Pos
