@@ -1164,7 +1164,7 @@ jcms.npc_types.zombie_spewer = {
 			table.insert(positions, v:GetPos())
 		end
 
-		local validZones = jcms.director_GetAreasAwayFrom(jcms.mapgen_MainZone(), positions, 1000, 6000)
+		local validZones = jcms.director_GetAreasAwayFrom(jcms.mapgen_MainZone(), positions, 1500, 5000)
 		if #validZones == 0 then return end
 		table.Shuffle(validZones)
 
