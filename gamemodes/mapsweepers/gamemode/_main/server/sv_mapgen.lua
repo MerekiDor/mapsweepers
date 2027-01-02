@@ -426,7 +426,7 @@ jcms.MAPGEN_CONSTRUCT_DIAMETER = math.sqrt(82411875)
 					endpos = centre + upVec,
 					mask = MASK_SOLID_BRUSHONLY
 				})
-				md.areaSkyVis[area] = skyTrace.hitSky
+				md.areaSkyVis[area] = skyTrace.HitSky
 
 				local v1, v2 = area:GetCorner(0), area:GetCorner(2)
 				xMinU = math.min(xMinU or v1.x, v1.x, v2.x)

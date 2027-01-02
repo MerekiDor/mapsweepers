@@ -139,10 +139,11 @@ jcms.npc_commanders["zombie"] = {
 
 			if c.hordeScore > 0 then
 				if d and #d.npcs < 40 then
-					d.swarmNext = (d.swarmNext or mTime) - 1 -- Speeding up hordes
+					d.swarmNext = (d.swarmNext or mTime) - 1 --Speeding up hordes
 					c.hordeScore = c.hordeScore - 1
 				end
 				
+				--TODO: Did I do this? I'm not sure I see the point of this. The inclusion of mission time means it should essentially have no effect 90% of the time -j
 				local missionData = d.missionData
 				local missionTime = jcms.director_GetMissionTime()
 				if missionTime >= 60 and (not d.debug) and (not missionData.evacuating) then
@@ -152,7 +153,7 @@ jcms.npc_commanders["zombie"] = {
 					c.hordScore = c.hordeScore - (oldSwarmNext - d.swarmNext)
 				end
 
-				c.nextHorde = CurTime() + 150 -- New horde starts 2,5 minutes (150s) after last horde accel is exhausted
+				c.nextHorde = CurTime() + 150 --New horde starts 2,5 minutes (150s) after last horde accel is exhausted
 
 				--[[if c.hordeScore <= 0 then --DEBUG
 					PrintMessage( HUD_PRINTTALK, "[Zombies] Horde Accel ended" )
@@ -668,36 +669,50 @@ jcms.npc_types.zombie_fast = {
 
 		npc.jcms_dmgMult = 4
 
-		npc.jcms_dropshipLeaped = false
+		npc.jcms_forceLeaped = false
+		npc.jcms_nextForceLeap = CurTime() + 10
 	end,
 
 	think = function(npc)
 		local enemy = npc:GetEnemy()
+		local cTime = CurTime()
 
-		--Leap at dropships
-		if npc:IsOnGround() and IsValid(enemy) and IsValid(enemy:GetNWEntity("jcms_vehicle")) and npc:Visible(enemy:GetNWEntity("jcms_vehicle")) then
+		--Leaping
+		if npc:IsOnGround() and IsValid(enemy) and npc.jcms_nextForceLeap < cTime then
 			local npcPos = npc:GetPos()
 			local enemyPos = enemy:GetPos()
-
-			--We're beyond our usual max height
 			local height = enemyPos.z - npcPos.z
-			if height > 128 and height < 850 then
-				npc:SetSchedule(SCHED_RANGE_ATTACK1)
-				npc.jcms_dropshipLeaped = true
+			
+			--Leap at dropships
+			if IsValid(enemy:GetNWEntity("jcms_vehicle")) and npc:Visible(enemy:GetNWEntity("jcms_vehicle")) then
 
-				--Give us extra vertical velocity to clear the gap
-				timer.Simple(0.25, function()
-					if not IsValid(npc) then return end
+				--We're beyond our usual max height
+				if height > 128 and height < 850 then
+					npc:SetSchedule(SCHED_RANGE_ATTACK1)
+					npc.jcms_forceLeaped = true
+					npc.jcms_nextForceLeap = cTime + 4
 
-					--This adds velocity rather than setting it
-					npc:SetVelocity(Vector(0,0,height + 128 + math.Rand(-100, 100)))
-				end)
+					--Give us extra vertical velocity to clear the gap
+					timer.Simple(0.25, function()
+						if not IsValid(npc) then return end
+
+						--This adds velocity rather than setting it
+						npc:SetVelocity(Vector(0,0,height + 128 + math.Rand(-100, 100)))
+					end)
+				end
+			else
+				--Force leaps at close players.
+				if height < 128 and enemyPos:DistToSqr(npcPos) < 350^2 then
+					npc:SetSchedule(SCHED_RANGE_ATTACK1)
+					npc.jcms_forceLeaped = true
+					npc.jcms_nextForceLeap = cTime + 4
+				end
 			end
 		end
 				
 		--We seem to get stuck in the leaping state even after we've landed, this fixes that
 		local curSched = npc:GetCurrentSchedule()
-		if npc.jcms_dropshipLeaped and (curSched == 181 or curSched == 183) then
+		if npc.jcms_forceLeaped and (curSched == 181 or curSched == 183) then
 			npc:SetSchedule(SCHED_CHASE_ENEMY)
 		end
 	end,
@@ -1175,7 +1190,6 @@ jcms.npc_types.zombie_spewer = {
 			end
 		end
 	end,
-
 }
 
 jcms.npc_types.zombie_charple = {
@@ -1212,6 +1226,8 @@ jcms.npc_types.zombie_charple = {
 		npc.jcms_maxScaledDmg = 65
 
 		npc.jcms_charpleDeathTime = CurTime() + 50
+
+		npc.jcms_nextForceLeap = CurTime() + 7.5
 	end,
 
 	think = function(npc)
@@ -1255,32 +1271,49 @@ jcms.npc_types.zombie_charple = {
 		-- // }}}
 
 		-- // Fast Zombie Dropship leaping behaviour
-		
+			local cTime = CurTime()
 			local enemy = npc:GetEnemy()
-			--Leap at dropships
-			if npc:IsOnGround() and IsValid(enemy) and IsValid(enemy:GetNWEntity("jcms_vehicle")) and npc:Visible(enemy:GetNWEntity("jcms_vehicle")) then
+
+			--Leaping
+			if npc:IsOnGround() and IsValid(enemy) and npc.jcms_nextForceLeap < cTime then
 				local npcPos = npc:GetPos()
 				local enemyPos = enemy:GetPos()
-
-				--We're beyond our usual max height
 				local height = enemyPos.z - npcPos.z
-				if height > 128 and height < 850 then
-					npc:SetSchedule(SCHED_RANGE_ATTACK1)
-					npc.jcms_dropshipLeaped = true
+				
+				--Leap at dropships
+				if IsValid(enemy:GetNWEntity("jcms_vehicle")) and npc:Visible(enemy:GetNWEntity("jcms_vehicle")) then
+	
+					--We're beyond our usual max height
+					if height > 128 and height < 850 then
+						npc:SetSchedule(SCHED_RANGE_ATTACK1)
+						npc.jcms_forceLeaped = true
+						npc.jcms_nextForceLeap = cTime + 5
+	
+						--Give us extra vertical velocity to clear the gap
+						timer.Simple(0.25, function()
+							if not IsValid(npc) then return end
+	
+							--This adds velocity rather than setting it
+							npc:SetVelocity(Vector(0,0,height + 128 + math.Rand(-100, 100)))
+						end)
+					end
+				else
+					--Force leaps at close players.
+					if height < 128 and enemyPos:DistToSqr(npcPos) < 200^2 then
+						npc.jcms_nextForceLeap = cTime + 5
+						npc:EmitSound("npc/headcrab_poison/ph_scream" .. tostring(math.random(1,3)) .. ".wav", 75, math.random(70,80))
 
-					--Give us extra vertical velocity to clear the gap
-					timer.Simple(0.25, function()
-						if not IsValid(npc) then return end
-
-						--This adds velocity rather than setting it
-						npc:SetVelocity(Vector(0,0,height + 128 + math.Rand(-100, 100)))
-					end)
+						timer.Simple(0.25, function()
+							npc:SetSchedule(SCHED_RANGE_ATTACK1)
+							npc.jcms_forceLeaped = true
+						end)
+					end
 				end
 			end
-					
+
 			--We seem to get stuck in the leaping state even after we've landed, this fixes that
 			local curSched = npc:GetCurrentSchedule()
-			if npc.jcms_dropshipLeaped and (curSched == 181 or curSched == 183) then
+			if npc.jcms_forceLeaped and (curSched == 181 or curSched == 183) then
 				npc:SetSchedule(SCHED_CHASE_ENEMY)
 			end
 		-- // }}}
