@@ -149,9 +149,7 @@ if SERVER then
 			return true
 		end
 
-		if event == 86 or event == 88 then
-			return true
-		end
+		return true
 	end
 
 	function ENT:Think()

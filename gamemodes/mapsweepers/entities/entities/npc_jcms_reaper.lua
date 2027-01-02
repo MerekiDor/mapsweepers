@@ -225,13 +225,15 @@ if SERVER then
 		if event == 54 then
 			self:EmitSound("NPC_Antlion.FootstepHeavy")
 			return true
-		elseif event == 55 then
+		elseif event == 55 or event == 47 or event == 46 then
 			self:EmitSound("NPC_Antlion.Footstep")
 			return true
 		elseif event == 61 then
 			self:EmitSound("NPC_Antlion.MeleeAttackDouble")
 			return true
 		end
+
+		return true
 	end
 end
 
